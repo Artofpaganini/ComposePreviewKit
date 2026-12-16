@@ -32,7 +32,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "..."
     id("org.jetbrains.kotlin.plugin.compose") version "..."
     id("org.jetbrains.compose") version "..."
-    id("com.previewkit") version "0.1.2"
+    id("io.github.artofpaganini.previewkit") version "0.1.2"
 }
 
 import com.previewkit.gradle.PreviewToolkitExtension
@@ -190,6 +190,6 @@ IDE-плагин по манифесту, а не только warn в KSP-ло�
 | `previewkit-annotations` | `@WithPreview`, `@PreviewMock`, `@PreviewMockIgnore`, `@ConsiderForPreviewMock`, `@PreviewSurface`, `@PreviewKitAnnotations` |
 | `previewkit-ksp` | KSP-процессор: сбор моделей, генерация mock-фабрик, `@Preview`-обёрток и манифеста unsupported-записей |
 | `previewkit-config-api` | SPI-контракты: `TypeMockProvider`, `PreviewArgProvider`, `FakerSource` |
-| `previewkit-gradle` | Переносимый плагин `com.previewkit` (DSL `previewToolkit`) + таск `previewCoverageReport` |
+| `previewkit-gradle` | Переносимый плагин `io.github.artofpaganini.previewkit` (DSL `previewToolkit`) + таск `previewCoverageReport` |
 | `previewkit-idea` | IDEA/Android Studio плагин: гаттер, Regenerate Previews, инспекции |
 | `previewkit-sample` | Standalone-песочница |
