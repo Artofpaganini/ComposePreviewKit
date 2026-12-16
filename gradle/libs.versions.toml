@@ -1,11 +1,11 @@
 [versions]
 
 # Versions kept in sync with the Alva root catalog to avoid included-build conflicts.
-kotlin = "2.4.20"
-ksp = "2.3.9"
+kotlin = "2.4.21"
+ksp = "2.3.14"
 kotlinpoet = "2.4.0"
-compose = "1.12.1"
-agp = "9.4.1"
+compose = "1.12.2"
+agp = "9.5.3"
 
 compileSdk = "37"
 minSdk = "30"
