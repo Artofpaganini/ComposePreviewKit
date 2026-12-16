@@ -433,6 +433,7 @@ internal class SurfaceEmitter(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = providerContext,
+                inComposableContext = true,
             )
         ) {
             is ArgumentBuilder.Result.Success -> result.code
@@ -538,6 +539,7 @@ internal class SurfaceEmitter(
                         processedModels = processedModels,
                         typeOverrideSource = typeOverrideSource,
                         context = providerContext,
+                        inComposableContext = true,
                     )
                     when (result) {
                         is ArgumentBuilder.Result.Success -> {

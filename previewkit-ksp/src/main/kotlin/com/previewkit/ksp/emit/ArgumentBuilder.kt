@@ -33,6 +33,30 @@ private const val FQN_LIST = "kotlin.collections.List"
 private const val FQN_SET = "kotlin.collections.Set"
 private const val FQN_MAP = "kotlin.collections.Map"
 
+private const val FQN_STATE = "androidx.compose.runtime.State"
+private const val FQN_MUTABLE_STATE = "androidx.compose.runtime.MutableState"
+private const val FQN_INT_STATE = "androidx.compose.runtime.IntState"
+private const val FQN_MUTABLE_INT_STATE = "androidx.compose.runtime.MutableIntState"
+private const val FQN_LONG_STATE = "androidx.compose.runtime.LongState"
+private const val FQN_MUTABLE_LONG_STATE = "androidx.compose.runtime.MutableLongState"
+private const val FQN_FLOAT_STATE = "androidx.compose.runtime.FloatState"
+private const val FQN_MUTABLE_FLOAT_STATE = "androidx.compose.runtime.MutableFloatState"
+private const val FQN_DOUBLE_STATE = "androidx.compose.runtime.DoubleState"
+private const val FQN_MUTABLE_DOUBLE_STATE = "androidx.compose.runtime.MutableDoubleState"
+private const val FQN_SNAPSHOT_STATE_LIST = "androidx.compose.runtime.snapshots.SnapshotStateList"
+private const val FQN_SNAPSHOT_STATE_LIST_ALIAS = "androidx.compose.runtime.SnapshotStateList"
+private const val FQN_SNAPSHOT_STATE_MAP = "androidx.compose.runtime.snapshots.SnapshotStateMap"
+private const val FQN_SNAPSHOT_STATE_MAP_ALIAS = "androidx.compose.runtime.SnapshotStateMap"
+
+private val REMEMBER_MEMBER = MemberName("androidx.compose.runtime", "remember")
+private val MUTABLE_STATE_MEMBER = MemberName("androidx.compose.runtime", "mutableStateOf")
+private val MUTABLE_INT_STATE_MEMBER = MemberName("androidx.compose.runtime", "mutableIntStateOf")
+private val MUTABLE_LONG_STATE_MEMBER = MemberName("androidx.compose.runtime", "mutableLongStateOf")
+private val MUTABLE_FLOAT_STATE_MEMBER = MemberName("androidx.compose.runtime", "mutableFloatStateOf")
+private val MUTABLE_DOUBLE_STATE_MEMBER = MemberName("androidx.compose.runtime", "mutableDoubleStateOf")
+private val MUTABLE_STATE_LIST_MEMBER = MemberName("androidx.compose.runtime", "mutableStateListOf")
+private val MUTABLE_STATE_MAP_MEMBER = MemberName("androidx.compose.runtime", "mutableStateMapOf")
+
 internal class ArgumentBuilder(
     private val logger: KSPLogger,
     private val words: List<String>,
@@ -51,6 +75,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean = false,
         depth: Int = 0,
         visited: Set<String> = emptySet(),
     ): Result {
@@ -64,6 +89,7 @@ internal class ArgumentBuilder(
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             context = context,
+            inComposableContext = inComposableContext,
             depth = depth,
             visited = visited,
         )
@@ -81,6 +107,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
     ): Result {
@@ -98,6 +125,7 @@ internal class ArgumentBuilder(
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             context = context,
+            inComposableContext = inComposableContext,
             depth = depth,
             visited = visited,
         )
@@ -111,6 +139,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
     ): Result {
@@ -154,6 +183,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
             )
@@ -164,6 +194,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
             )
@@ -173,6 +204,60 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
+                depth = depth,
+                visited = visited,
+            )
+        }
+
+        when (fqn) {
+            FQN_STATE, FQN_MUTABLE_STATE -> return buildStateHolderArgument(
+                typeArguments = typeArguments,
+                paramIndex = paramIndex,
+                processedModels = processedModels,
+                typeOverrideSource = typeOverrideSource,
+                context = context,
+                inComposableContext = inComposableContext,
+                depth = depth,
+                visited = visited + fqn,
+            )
+            FQN_INT_STATE, FQN_MUTABLE_INT_STATE -> return buildScalarStateHolderArgument(
+                factoryMember = MUTABLE_INT_STATE_MEMBER,
+                valueCode = buildIntArgument(effectiveParamIndex),
+                inComposableContext = inComposableContext,
+            )
+            FQN_LONG_STATE, FQN_MUTABLE_LONG_STATE -> return buildScalarStateHolderArgument(
+                factoryMember = MUTABLE_LONG_STATE_MEMBER,
+                valueCode = buildLongArgument(effectiveParamIndex),
+                inComposableContext = inComposableContext,
+            )
+            FQN_FLOAT_STATE, FQN_MUTABLE_FLOAT_STATE -> return buildScalarStateHolderArgument(
+                factoryMember = MUTABLE_FLOAT_STATE_MEMBER,
+                valueCode = buildFloatArgument(effectiveParamIndex),
+                inComposableContext = inComposableContext,
+            )
+            FQN_DOUBLE_STATE, FQN_MUTABLE_DOUBLE_STATE -> return buildScalarStateHolderArgument(
+                factoryMember = MUTABLE_DOUBLE_STATE_MEMBER,
+                valueCode = buildDoubleArgument(effectiveParamIndex),
+                inComposableContext = inComposableContext,
+            )
+            FQN_SNAPSHOT_STATE_LIST, FQN_SNAPSHOT_STATE_LIST_ALIAS -> return buildSnapshotStateListArgument(
+                typeArguments = typeArguments,
+                paramIndex = paramIndex,
+                processedModels = processedModels,
+                typeOverrideSource = typeOverrideSource,
+                context = context,
+                inComposableContext = inComposableContext,
+                depth = depth,
+                visited = visited,
+            )
+            FQN_SNAPSHOT_STATE_MAP, FQN_SNAPSHOT_STATE_MAP_ALIAS -> return buildSnapshotStateMapArgument(
+                typeArguments = typeArguments,
+                paramIndex = paramIndex,
+                processedModels = processedModels,
+                typeOverrideSource = typeOverrideSource,
+                context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
             )
@@ -193,6 +278,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
                 fqn = fqn,
@@ -211,6 +297,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
                 fqn = fqn,
@@ -225,6 +312,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
                 fqn = fqn,
@@ -293,6 +381,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
         fqn: String,
@@ -321,6 +410,7 @@ internal class ArgumentBuilder(
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             context = context,
+            inComposableContext = inComposableContext,
             depth = depth + 1,
             visited = visited + fqn,
         )
@@ -349,6 +439,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
         fqn: String,
@@ -374,6 +465,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth + 1,
                 visited = newVisited,
             )
@@ -391,6 +483,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth + 1,
                 visited = newVisited,
             )
@@ -422,6 +515,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
     ): Result {
@@ -446,6 +540,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
                 fqn = concreteFqn,
@@ -455,7 +550,6 @@ internal class ArgumentBuilder(
         return Result.Unsupported("unsupported concrete kind for $concreteFqn")
     }
 
-    @Suppress("ReturnCount")
     private fun buildCollectionArgument(
         elementTypes: List<KSTypeArgument>,
         collectionFn: String,
@@ -463,6 +557,30 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
+        depth: Int,
+        visited: Set<String>,
+    ): Result = buildCollectionElements(
+        elementTypes = elementTypes,
+        creationHeader = CodeBlock.of("$collectionFn(\n"),
+        paramIndex = paramIndex,
+        processedModels = processedModels,
+        typeOverrideSource = typeOverrideSource,
+        context = context,
+        inComposableContext = inComposableContext,
+        depth = depth,
+        visited = visited,
+    )
+
+    @Suppress("ReturnCount")
+    private fun buildCollectionElements(
+        elementTypes: List<KSTypeArgument>,
+        creationHeader: CodeBlock,
+        paramIndex: Int,
+        processedModels: Map<String, MemberName>,
+        typeOverrideSource: TypeOverrideSource,
+        context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
     ): Result {
@@ -473,7 +591,7 @@ internal class ArgumentBuilder(
             ?: return Result.Unsupported("collection element type is unresolvable")
 
         val code = CodeBlock.builder()
-        code.add("$collectionFn(\n")
+        code.add(creationHeader)
         code.indent()
 
         for (elementIndex in 0 until collectionSize) {
@@ -485,6 +603,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
             )
@@ -504,13 +623,36 @@ internal class ArgumentBuilder(
         return Result.Success(code.build())
     }
 
-    @Suppress("ReturnCount")
     private fun buildMapArgument(
         typeArguments: List<KSTypeArgument>,
         paramIndex: Int,
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
+        depth: Int,
+        visited: Set<String>,
+    ): Result = buildMapEntries(
+        typeArguments = typeArguments,
+        creationHeader = CodeBlock.of("mapOf(\n"),
+        paramIndex = paramIndex,
+        processedModels = processedModels,
+        typeOverrideSource = typeOverrideSource,
+        context = context,
+        inComposableContext = inComposableContext,
+        depth = depth,
+        visited = visited,
+    )
+
+    @Suppress("ReturnCount")
+    private fun buildMapEntries(
+        typeArguments: List<KSTypeArgument>,
+        creationHeader: CodeBlock,
+        paramIndex: Int,
+        processedModels: Map<String, MemberName>,
+        typeOverrideSource: TypeOverrideSource,
+        context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
     ): Result {
@@ -523,7 +665,7 @@ internal class ArgumentBuilder(
             ?: return Result.Unsupported("Map value type is unresolvable")
 
         val code = CodeBlock.builder()
-        code.add("mapOf(\n")
+        code.add(creationHeader)
         code.indent()
 
         for (pairIndex in 0 until collectionSize) {
@@ -539,6 +681,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
             )
@@ -549,6 +692,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth,
                 visited = visited,
             )
@@ -580,6 +724,133 @@ internal class ArgumentBuilder(
     }
 
     @Suppress("ReturnCount")
+    private fun buildStateHolderArgument(
+        typeArguments: List<KSTypeArgument>,
+        paramIndex: Int,
+        processedModels: Map<String, MemberName>,
+        typeOverrideSource: TypeOverrideSource,
+        context: KspProviderContext,
+        inComposableContext: Boolean,
+        depth: Int,
+        visited: Set<String>,
+    ): Result {
+        if (depth >= MAX_NESTING_DEPTH) {
+            return Result.Unsupported("max nesting depth $MAX_NESTING_DEPTH at state holder")
+        }
+        if (typeArguments.isEmpty()) {
+            return Result.Unsupported("State with no/unresolvable type argument")
+        }
+        val valueType = typeArguments[0].type?.resolve()
+            ?: return Result.Unsupported("State with no/unresolvable type argument")
+        val valueResult = buildFromType(
+            type = valueType,
+            paramIndex = paramIndex,
+            variantOffset = 0,
+            processedModels = processedModels,
+            typeOverrideSource = typeOverrideSource,
+            context = context,
+            inComposableContext = inComposableContext,
+            depth = depth + 1,
+            visited = visited,
+        )
+        val valueCode = when (valueResult) {
+            is Result.Success -> valueResult.code
+            is Result.Unsupported -> return Result.Unsupported("State value: ${valueResult.reason}")
+        }
+        val creationCode = CodeBlock.builder()
+            .add("%M(", MUTABLE_STATE_MEMBER)
+            .add(valueCode)
+            .add(")")
+            .build()
+        return Result.Success(wrapStateHolderCreation(creationCode, inComposableContext))
+    }
+
+    private fun buildScalarStateHolderArgument(
+        factoryMember: MemberName,
+        valueCode: CodeBlock,
+        inComposableContext: Boolean,
+    ): Result = Result.Success(
+        wrapStateHolderCreation(
+            CodeBlock.builder()
+                .add("%M(", factoryMember)
+                .add(valueCode)
+                .add(")")
+                .build(),
+            inComposableContext,
+        ),
+    )
+
+    private fun buildSnapshotStateListArgument(
+        typeArguments: List<KSTypeArgument>,
+        paramIndex: Int,
+        processedModels: Map<String, MemberName>,
+        typeOverrideSource: TypeOverrideSource,
+        context: KspProviderContext,
+        inComposableContext: Boolean,
+        depth: Int,
+        visited: Set<String>,
+    ): Result = wrapStateHolderResult(
+        result = buildCollectionElements(
+            elementTypes = typeArguments,
+            creationHeader = CodeBlock.of("%M(\n", MUTABLE_STATE_LIST_MEMBER),
+            paramIndex = paramIndex,
+            processedModels = processedModels,
+            typeOverrideSource = typeOverrideSource,
+            context = context,
+            inComposableContext = inComposableContext,
+            depth = depth,
+            visited = visited,
+        ),
+        inComposableContext = inComposableContext,
+    )
+
+    private fun buildSnapshotStateMapArgument(
+        typeArguments: List<KSTypeArgument>,
+        paramIndex: Int,
+        processedModels: Map<String, MemberName>,
+        typeOverrideSource: TypeOverrideSource,
+        context: KspProviderContext,
+        inComposableContext: Boolean,
+        depth: Int,
+        visited: Set<String>,
+    ): Result = wrapStateHolderResult(
+        result = buildMapEntries(
+            typeArguments = typeArguments,
+            creationHeader = CodeBlock.of("%M(\n", MUTABLE_STATE_MAP_MEMBER),
+            paramIndex = paramIndex,
+            processedModels = processedModels,
+            typeOverrideSource = typeOverrideSource,
+            context = context,
+            inComposableContext = inComposableContext,
+            depth = depth,
+            visited = visited,
+        ),
+        inComposableContext = inComposableContext,
+    )
+
+    private fun wrapStateHolderResult(result: Result, inComposableContext: Boolean): Result =
+        when (result) {
+            is Result.Unsupported -> result
+            is Result.Success -> Result.Success(
+                wrapStateHolderCreation(result.code, inComposableContext),
+            )
+        }
+
+    private fun wrapStateHolderCreation(creationCode: CodeBlock, inComposableContext: Boolean): CodeBlock =
+        if (inComposableContext) {
+            CodeBlock.builder()
+                .add("%M {\n", REMEMBER_MEMBER)
+                .indent()
+                .add(creationCode)
+                .add("\n")
+                .unindent()
+                .add("}")
+                .build()
+        } else {
+            creationCode
+        }
+
+    @Suppress("ReturnCount")
     internal fun buildInlineDataClass(
         classDecl: KSClassDeclaration,
         paramIndex: Int,
@@ -587,6 +858,7 @@ internal class ArgumentBuilder(
         processedModels: Map<String, MemberName>,
         typeOverrideSource: TypeOverrideSource,
         context: KspProviderContext,
+        inComposableContext: Boolean,
         depth: Int,
         visited: Set<String>,
         fqn: String,
@@ -642,6 +914,7 @@ internal class ArgumentBuilder(
                 processedModels = processedModels,
                 typeOverrideSource = typeOverrideSource,
                 context = context,
+                inComposableContext = inComposableContext,
                 depth = depth + 1,
                 visited = newVisited,
             )
