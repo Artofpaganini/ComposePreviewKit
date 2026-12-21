@@ -44,8 +44,9 @@ configure<PreviewToolkitExtension> {
 ```
 
 Требования: compose-runtime и tooling-preview в зависимостях модуля. KMP-модуль
-(с metadata-компиляцией) поддержан из коробки: в metadata/commonMain генерируются
-только фабрики; обёртки для KMP-модулей не генерируются (подробности в
+(с metadata-компиляцией) поддержан из коробки: по умолчанию в metadata/commonMain
+генерируются фабрики и обёртки; явный `previewkit.generate=AUTO` — двухраундная
+схема с фабриками без обёрток в metadata (подробности и ограничения в
 «Изменения 0.1.6»). Android-only модуль (`com.android.library`/
 `com.android.application`) тоже работает без настройки: фабрики и обёртки
 генерируются в debug-варианте.
@@ -239,30 +240,25 @@ class StateFlowMockProvider : TypeMockProvider {
 
 ## Изменения 0.1.6
 
-- **`previewkit.generate` не задан -> AUTO вместо FACTORIES_AND_WRAPPERS.**
-  Раньше отсутствие аргумента давало FACTORIES_AND_WRAPPERS во всех раундах,
-  и KMP-модуль получал обёртки в metadata/commonMain — вопреки контракту AUTO
-  (metadata -> FACTORIES_ONLY). Теперь дефолт контрактируется: metadata/JVM/iOS
-  компиляции -> FACTORIES_ONLY (только фабрики), android-компиляции ->
+- **`previewkit.generate` без значения — FACTORIES_AND_WRAPPERS, как в 0.1.5.**
+  AUTO остаётся явным режимом two-round-схемы: metadata/JVM/iOS-раунды ->
+  FACTORIES_ONLY, android-раунды -> WRAPPERS_ONLY. Известное ограничение:
+  per-target android-раунды KMP-модулей процессором не подключаются (KMP
+  генерирует только в metadata-раунде) — подключение в бэклоге 0.1.6.
+  Android-only модулям явный AUTO не включать: единственный debug-раунд там
+  даст обёртки без фабрик — такому модулю подходит дефолт FACTORIES_AND_WRAPPERS.
+  Обёртки в metadata/commonMain KMP-модуля нужны прямо сейчас — задай
+  `previewkit.generate=FACTORIES_AND_WRAPPERS` явно (аргумент применяется ко
+  всем раундам модуля). Неизвестное значение аргумента по-прежнему даёт
   FACTORIES_AND_WRAPPERS.
-- **KMP-модули больше не получают обёртки из metadata/commonMain.** Обёртки
-  генерируются только в android-раундах; подключение per-target android-раундов
-  для KMP-модулей — отдельная задача 0.1.6. Если обёртки в metadata/commonMain
-  нужны прямо сейчас — задай `previewkit.generate=FACTORIES_AND_WRAPPERS`
-  явно (аргумент применяется ко всем раундам модуля).
-- **Android-only модули без изменений:** `com.android.library`/
-  `com.android.application` без KMP по-прежнему генерируют фабрики и обёртки
-  в debug-варианте. Debug-раунд процессора у такого модуля единственный, и AUTO
-  там даёт FACTORIES_AND_WRAPPERS: literal WRAPPERS_ONLY оставлял бы обёртки
-  без фабрик (воспроизведено на previewkit-sample-android).
-- **Неизвестное значение `previewkit.generate`** (заданное, но нераспознанное)
-  по-прежнему даёт FACTORIES_AND_WRAPPERS — поведение не менялось.
-- **Golden-харнесс:** `previewkit-golden-factories` теперь эталон
-  FACTORIES_ONLY-вывода: модуль идёт без явного аргумента и тем самым фиксирует
-  дефолт AUTO -> FACTORIES_ONLY на non-Android компиляции. Эталон обёртки и
-  unsupported-манифест для JVM-раунда снят; эти артефакты остаются под
-  эталонами `previewkit-golden-wrappers` (FACTORIES_AND_WRAPPERS, Android
-  debug).
+- **Golden-харнесс:** `previewkit-golden-factories` — эталон полного
+  FACTORIES_AND_WRAPPERS-вывода JVM-раунда (фабрики + обёртка + unsupported-
+  манифест). Регрессионный замок FACTORIES_ONLY-вывода — отдельный модуль
+  `previewkit-golden-factories-only` с явным `previewkit.generate=FACTORIES_ONLY`
+  и своей директорией эталонов (только фабрики, без обёртки и манифеста);
+  фикстуры он шарит с `previewkit-golden-factories`. Обёртки и манифест
+  android-раунда — под эталонами `previewkit-golden-wrappers`
+  (FACTORIES_AND_WRAPPERS, Android debug).
 
 ## Изменения 0.1.5
 
