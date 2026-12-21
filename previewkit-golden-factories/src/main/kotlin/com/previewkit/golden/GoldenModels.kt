@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.previewkit.annotation.PreviewMock
 
 internal const val GOLDEN_DP_VALUE = 42
 
@@ -88,6 +89,13 @@ data class GoldenExternalModel(
 data class GoldenAliasModel(
     val title: GoldenTitle,
     val tones: GoldenToneMap,
+)
+
+@PreviewMock
+data class GoldenResOkModel(
+    @DrawableRes val iconId: Int,
+    @StringRes val labelId: Int,
+    @ColorRes val tintId: Int,
 )
 
 data class GoldenResModel(

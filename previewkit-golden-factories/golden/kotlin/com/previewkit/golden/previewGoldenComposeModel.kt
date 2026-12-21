@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.Int
 import kotlin.collections.List
@@ -12,7 +11,7 @@ import kotlin.sequences.Sequence
 
 internal fun previewGoldenComposeModel(variant: Int = 0): GoldenComposeModel = GoldenComposeModel(
   tint = Color.Magenta,
-  size = 16.dp,
+  size = goldenDp(),
   fontSize = 16.sp,
   shape = RectangleShape,
   brush = SolidColor(Color.Magenta),

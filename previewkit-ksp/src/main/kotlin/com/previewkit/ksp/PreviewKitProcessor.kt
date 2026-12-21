@@ -52,6 +52,7 @@ internal class PreviewKitProcessor(
         val typeOverrideSource = TypeOverrideSource(
             kspArgs = options,
             logger = logger,
+            canResolveClass = { fqn -> resolver.getClassDeclarationByName(resolver.getKSNameFromString(fqn)) != null },
         )
 
         val words = loadWords()

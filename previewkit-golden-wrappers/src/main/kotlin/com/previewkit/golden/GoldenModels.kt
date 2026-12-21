@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.previewkit.annotation.PreviewMock
 
 internal const val GOLDEN_DP_VALUE = 42
 
@@ -24,6 +25,7 @@ enum class GoldenTone {
     SECONDARY,
 }
 
+@PreviewMock
 data class GoldenPrimitivesModel(
     val flag: Boolean,
     val count: Int,
@@ -33,6 +35,7 @@ data class GoldenPrimitivesModel(
     val title: String,
 )
 
+@PreviewMock
 data class GoldenComposeModel(
     val tint: Color,
     val size: Dp,
@@ -41,25 +44,30 @@ data class GoldenComposeModel(
     val brush: Brush,
 )
 
+@PreviewMock
 data class GoldenGraphicModel(
     val painter: Painter,
     val icon: ImageVector,
 )
 
+@PreviewMock
 data class GoldenEnumModel(
     val tone: GoldenTone,
 )
 
+@PreviewMock
 data class GoldenCollectionsModel(
     val titles: List<String>,
     val tones: Map<GoldenTone, String>,
 )
 
+@PreviewMock
 data class GoldenStateModel(
     val title: State<String>,
     val tones: SnapshotStateList<GoldenTone>,
 )
 
+@PreviewMock
 sealed class GoldenResult {
     data class Ok(val title: String) : GoldenResult()
     data object Empty : GoldenResult()
@@ -68,6 +76,7 @@ sealed class GoldenResult {
 @JvmInline
 value class GoldenId(val raw: Int)
 
+@PreviewMock
 data class GoldenValueModel(
     val id: GoldenId,
 )
@@ -80,14 +89,23 @@ class GoldenExternal private constructor() {
     }
 }
 
+@PreviewMock
 data class GoldenExternalModel(
     val link: GoldenUriLike,
     val external: GoldenExternal,
 )
 
+@PreviewMock
 data class GoldenAliasModel(
     val title: GoldenTitle,
     val tones: GoldenToneMap,
+)
+
+@PreviewMock
+data class GoldenResOkModel(
+    @DrawableRes val iconId: Int,
+    @StringRes val labelId: Int,
+    @ColorRes val tintId: Int,
 )
 
 data class GoldenResModel(

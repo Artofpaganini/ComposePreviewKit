@@ -8,6 +8,7 @@ import com.previewkit.annotation.WithPreview
 internal fun GoldenFactoryScreen(
     primitives: GoldenPrimitivesModel,
     compose: GoldenComposeModel,
+    graphic: GoldenGraphicModel,
     enums: GoldenEnumModel,
     collections: GoldenCollectionsModel,
     stateModel: GoldenStateModel,

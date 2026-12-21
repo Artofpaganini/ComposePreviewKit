@@ -117,8 +117,11 @@ internal class ArgumentBuilder(
             val annotationFqns = parameter.annotations
                 .mapNotNull { annotation -> annotation.annotationType.resolve().declaration.qualifiedName?.asString() }
                 .toList()
-            scope.typeOverrideSource.buildForType(FQN_INT, scope.context.withParameterAnnotations(annotationFqns))
+            val annotatedContext = scope.context.withParameterAnnotations(annotationFqns)
+            scope.typeOverrideSource.buildForType(FQN_INT, annotatedContext)
                 ?.let { return Result.Success(it) }
+            scope.typeOverrideSource.unsupportedIntReason(annotatedContext)
+                ?.let { return Result.Unsupported(it) }
         }
         return buildFromType(type = resolvedType, scope = scope)
     }
@@ -578,18 +581,6 @@ internal class ArgumentBuilder(
 
             val resolvedParamType = param.type.resolve().withoutAlias()
             val isParamNullable = resolvedParamType.isMarkedNullable
-
-            if (resolvedParamType.declaration.qualifiedName?.asString() == FQN_INT) {
-                val annotationFqns = param.annotations
-                    .mapNotNull { annotation -> annotation.annotationType.resolve().declaration.qualifiedName?.asString() }
-                    .toList()
-                scope.typeOverrideSource.buildForType(FQN_INT, scope.context.withParameterAnnotations(annotationFqns))?.let { resCode ->
-                    codeBuilder.add("%N = ", param.name?.asString())
-                    codeBuilder.add(resCode)
-                    codeBuilder.add(",\n")
-                    continue
-                }
-            }
 
             val argResult = buildTypedArgument(
                 parameter = param,

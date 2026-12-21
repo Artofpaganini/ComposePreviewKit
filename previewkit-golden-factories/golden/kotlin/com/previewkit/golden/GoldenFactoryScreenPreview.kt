@@ -10,6 +10,7 @@ private fun GoldenFactoryScreenPreview() {
   GoldenFactoryScreen(
     primitives = previewGoldenPrimitivesModel(variant = variant),
     compose = previewGoldenComposeModel(variant = variant),
+    graphic = previewGoldenGraphicModel(variant = variant),
     enums = previewGoldenEnumModel(variant = variant),
     collections = previewGoldenCollectionsModel(variant = variant),
     stateModel = previewGoldenStateModel(variant = variant),
@@ -20,7 +21,8 @@ private fun GoldenFactoryScreenPreview() {
     valueModel = previewGoldenValueModel(variant = variant),
     `external` = previewGoldenExternalModel(variant = variant),
     aliases = previewGoldenAliasModel(variant = variant),
-    resIds = previewGoldenResModel(variant = variant),
+    // PreviewKit: unsupported param 'paddingId' in com.previewkit.golden.GoldenResModel: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)
+    resIds = TODO("PreviewKit: собери это руками: unsupported param 'paddingId' in com.previewkit.golden.GoldenResModel: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)"),
     // PreviewKit: value class com.previewkit.golden.GoldenSecretValue constructor is PRIVATE
     secretValue = TODO("PreviewKit: собери это руками: value class com.previewkit.golden.GoldenSecretValue constructor is PRIVATE"),
     // PreviewKit: inline build for com.previewkit.golden.GoldenSecretModel requires public primary constructor, actual: PRIVATE
