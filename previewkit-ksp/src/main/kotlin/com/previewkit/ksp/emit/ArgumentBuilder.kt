@@ -119,9 +119,9 @@ internal class ArgumentBuilder(
                 .toList()
             val annotatedContext = scope.context.withParameterAnnotations(annotationFqns)
             scope.typeOverrideSource.buildForType(FQN_INT, annotatedContext)
-                ?.let { return Result.Success(it) }
+                ?.let { override -> return Result.Success(override) }
             scope.typeOverrideSource.unsupportedIntReason(annotatedContext)
-                ?.let { return Result.Unsupported(it) }
+                ?.let { reason -> return Result.Unsupported(reason) }
         }
         return buildFromType(type = resolvedType, scope = scope)
     }

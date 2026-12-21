@@ -76,7 +76,7 @@ internal class TypeOverrideSource(
             .toList()
             .also { providers ->
                 if (providers.isNotEmpty()) {
-                    logger.warn(
+                    logger.info(
                         "PreviewKit: SPI TypeMockProvider(s): " +
                             providers.joinToString(separator = ", ") { provider -> provider::class.java.name },
                     )

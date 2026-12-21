@@ -10,6 +10,8 @@ import org.gradle.api.tasks.TaskAction
 
 private const val GOLDEN_MANIFEST_SUFFIX = "previewkit/manifest/unsupported-parameters.txt"
 private const val GOLDEN_SOURCE_DIR_MARKER = "/src/main/kotlin/"
+private const val GOLDEN_MANIFEST_MIN_FIELD_COUNT = 3
+private const val GOLDEN_MANIFEST_PATH_FIELD_INDEX = 1
 private const val GOLDEN_DIFF_CONTEXT = 6
 
 abstract class GoldenOutputTask : DefaultTask() {
@@ -55,7 +57,7 @@ abstract class GoldenOutputTask : DefaultTask() {
         for ((relativePath, content) in generated) {
             val target = goldenRoot.resolve(relativePath)
             target.parentFile.mkdirs()
-            target.writeText(content)
+            target.writeText(goldenNormalize(relativePath, content))
         }
         logger.lifecycle("Golden baselines updated: ${generated.size} file(s) at ${goldenRoot.invariantSeparatorsPath}")
     }
@@ -96,12 +98,14 @@ private fun goldenNormalize(relativePath: String, content: String): String {
 
 private fun goldenNormalizeLine(line: String): String {
     val fields = line.split('\t')
-    if (fields.size < 3) return line
-    val sourcePath = fields[1]
+    if (fields.size < GOLDEN_MANIFEST_MIN_FIELD_COUNT) return line
+    val sourcePath = fields[GOLDEN_MANIFEST_PATH_FIELD_INDEX]
     val markerIndex = sourcePath.indexOf(GOLDEN_SOURCE_DIR_MARKER)
     if (markerIndex < 0) return line
     return fields
-        .mapIndexed { index, field -> if (index == 1) sourcePath.substring(markerIndex) else field }
+        .mapIndexed { index, field ->
+            if (index == GOLDEN_MANIFEST_PATH_FIELD_INDEX) sourcePath.substring(markerIndex) else field
+        }
         .joinToString(separator = "\t")
 }
 
