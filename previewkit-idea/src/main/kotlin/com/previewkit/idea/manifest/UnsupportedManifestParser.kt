@@ -18,6 +18,7 @@ internal object UnsupportedManifestParser {
 
     private const val RAW_KIND_UNSUPPORTED_PARAMETER: String = "unsupported_parameter"
     private const val RAW_KIND_PRIVATE_OR_LOCAL_FUNCTION: String = "private_or_local_function"
+    private const val RAW_KIND_SKIPPED_FUNCTION: String = "skipped_function"
 
     private val ESCAPED_CHARS: Map<String, Char> = mapOf(
         "25" to '%',
@@ -55,6 +56,7 @@ internal object UnsupportedManifestParser {
         return when (rawKind) {
             RAW_KIND_UNSUPPORTED_PARAMETER -> UnsupportedManifestKind.UNSUPPORTED_PARAMETER
             RAW_KIND_PRIVATE_OR_LOCAL_FUNCTION -> UnsupportedManifestKind.PRIVATE_OR_LOCAL_FUNCTION
+            RAW_KIND_SKIPPED_FUNCTION -> UnsupportedManifestKind.SKIPPED_FUNCTION
             else -> null
         }
     }

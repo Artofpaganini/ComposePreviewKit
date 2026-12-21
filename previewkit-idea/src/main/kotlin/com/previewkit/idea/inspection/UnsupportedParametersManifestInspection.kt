@@ -29,18 +29,25 @@ internal class UnsupportedParametersManifestInspection : LocalInspectionTool() {
                 val records = UnsupportedManifestService
                     .getInstance(function.project)
                     .entriesFor(module)
-                    .filter { record -> record.kind == UnsupportedManifestKind.UNSUPPORTED_PARAMETER }
                     .filter { record ->
                         matchesRecord(record, functionName, packageFqn, sourceFilePath, function)
                     }
                     .distinct()
                 for (record in records) {
-                    holder.registerProblem(
-                        annotationEntry,
-                        problemMessage(record),
-                        ProblemHighlightType.WARNING,
-                        RemoveWithPreviewQuickFix(annotationEntry),
-                    )
+                    when (record.kind) {
+                        UnsupportedManifestKind.UNSUPPORTED_PARAMETER -> holder.registerProblem(
+                            annotationEntry,
+                            problemMessage(record),
+                            ProblemHighlightType.WARNING,
+                            RemoveWithPreviewQuickFix(annotationEntry),
+                        )
+                        UnsupportedManifestKind.PRIVATE_OR_LOCAL_FUNCTION, UnsupportedManifestKind.SKIPPED_FUNCTION ->
+                            holder.registerProblem(
+                                annotationEntry,
+                                problemMessage(record),
+                                ProblemHighlightType.WARNING,
+                            )
+                    }
                 }
             }
         }
@@ -70,6 +77,17 @@ internal class UnsupportedParametersManifestInspection : LocalInspectionTool() {
     }
 
     private fun problemMessage(record: UnsupportedManifestEntry): String {
+        return when (record.kind) {
+            UnsupportedManifestKind.UNSUPPORTED_PARAMETER -> unsupportedParameterMessage(record)
+            UnsupportedManifestKind.PRIVATE_OR_LOCAL_FUNCTION ->
+                "PreviewKit skipped '${record.functionName}': ${record.reason}. " +
+                    "Make it top-level and non-private or remove the @WithPreview annotation."
+            UnsupportedManifestKind.SKIPPED_FUNCTION ->
+                "PreviewKit skipped '${record.functionName}': ${record.reason}."
+        }
+    }
+
+    private fun unsupportedParameterMessage(record: UnsupportedManifestEntry): String {
         val parameter =
             if (record.paramName.isEmpty()) "A required parameter" else "Parameter '${record.paramName}'"
         return "$parameter of type '${record.typeFqn}' is not supported by the last " +
