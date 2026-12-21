@@ -77,7 +77,7 @@ internal class PreviewKitProcessor(
 
         val mode = when (requestedMode) {
             GenerationMode.AUTO -> if (isAndroidCompilation(resolver)) {
-                GenerationMode.WRAPPERS_ONLY
+                GenerationMode.FACTORIES_AND_WRAPPERS
             } else {
                 GenerationMode.FACTORIES_ONLY
             }
