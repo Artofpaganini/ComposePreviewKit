@@ -405,6 +405,6 @@ warn-логе KSP):
 | `previewkit-config-api` | SPI-контракты: `TypeMockProvider`, `PreviewArgProvider`, `FakerSource` |
 | `previewkit-gradle` | Переносимый плагин `io.github.artofpaganini.previewkit` (DSL `previewToolkit`) + таск `previewCoverageReport` |
 | `previewkit-idea` | IDEA/Android Studio плагин: гаттер, Regenerate Previews, инспекции |
-| `previewkit-golden-factories` / `previewkit-golden-wrappers` / `previewkit-golden-provider` | Golden-харнесс: фикстуры, тестовый SPI-провайдер, эталоны FACTORIES_ONLY-вывода (JVM) и FACTORIES_AND_WRAPPERS (Android debug) |
+| `previewkit-golden-factories` / `-factories-only` / `-wrappers` / `-provider` | Golden-харнесс: фикстуры, тестовый SPI-провайдер, эталоны FACTORIES_AND_WRAPPERS-вывода (JVM, Android debug) и FACTORIES_ONLY-вывода (JVM) |
 | `previewkit-sample` | Standalone KMP-песочница (jvm + iOS) |
 | `previewkit-sample-android` | Standalone android-only песочница (com.android.library + AndroidX compose, SPI-провайдер через mockProviders) |
