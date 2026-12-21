@@ -5,16 +5,32 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import java.util.Properties
 
 private const val KSP_PLUGIN_ID = "com.google.devtools.ksp"
 private const val KMP_PLUGIN_ID = "org.jetbrains.kotlin.multiplatform"
 private const val ANDROID_LIBRARY_PLUGIN_ID = "com.android.library"
 private const val ANDROID_APPLICATION_PLUGIN_ID = "com.android.application"
 
-private const val ARTIFACT_GROUP = "io.github.artofpaganini.previewkit"
-private const val ARTIFACT_VERSION = "0.1.0"
-private const val ANNOTATIONS_COORDINATES = "$ARTIFACT_GROUP:previewkit-annotations:$ARTIFACT_VERSION"
-private const val KSP_CORE_COORDINATES = "$ARTIFACT_GROUP:previewkit-ksp:$ARTIFACT_VERSION"
+private const val ARTIFACT_GROUP = "io.github.artofpaganini"
+private const val VERSION_RESOURCE_PATH = "/previewkit-plugin.properties"
+private const val VERSION_PROPERTY = "previewkitVersion"
+private const val ANNOTATIONS_ARTIFACT = "previewkit-annotations"
+private const val KSP_CORE_ARTIFACT = "previewkit-ksp"
+
+private val bundledVersion: String by lazy {
+    val stream = PreviewKitPlugin::class.java.getResourceAsStream(VERSION_RESOURCE_PATH)
+        ?: error("PreviewKit plugin: bundled $VERSION_RESOURCE_PATH is missing")
+    Properties().apply { stream.use { input -> load(input) } }
+        .getProperty(VERSION_PROPERTY)
+        ?: error("PreviewKit plugin: $VERSION_PROPERTY is missing in $VERSION_RESOURCE_PATH")
+}
+private val annotationsCoordinates: String by lazy {
+    "$ARTIFACT_GROUP:$ANNOTATIONS_ARTIFACT:$bundledVersion"
+}
+private val kspCoreCoordinates: String by lazy {
+    "$ARTIFACT_GROUP:$KSP_CORE_ARTIFACT:$bundledVersion"
+}
 
 private const val KSP_COMMON_METADATA_CONFIG = "kspCommonMainMetadata"
 private const val KSP_COMMON_METADATA_TASK = "kspCommonMainKotlinMetadata"
@@ -83,10 +99,10 @@ class PreviewKitPlugin : Plugin<Project> {
         }
 
         target.afterEvaluate { evaluated ->
-            evaluated.dependencies.add(KSP_COMMON_METADATA_CONFIG, KSP_CORE_COORDINATES)
+            evaluated.dependencies.add(KSP_COMMON_METADATA_CONFIG, kspCoreCoordinates)
             evaluated.configurations.matching { config -> config.name == KSP_DEBUG_CONFIG }
                 .configureEach { config ->
-                    config.dependencies.add(evaluated.dependencies.create(KSP_CORE_COORDINATES))
+                    config.dependencies.add(evaluated.dependencies.create(kspCoreCoordinates))
                 }
             configureKspArguments(evaluated, extension)
         }
@@ -103,7 +119,7 @@ class PreviewKitPlugin : Plugin<Project> {
         val commonMain = kotlin.sourceSets.getByName(COMMON_MAIN_SOURCE_SET)
         commonMain.kotlin.srcDir(GENERATED_COMMON_MAIN_DIR)
         commonMain.dependencies {
-            implementation(ANNOTATIONS_COORDINATES)
+            implementation(annotationsCoordinates)
         }
     }
 
@@ -130,7 +146,7 @@ class PreviewKitPlugin : Plugin<Project> {
     }
 
     private fun wireAndroidDebug(target: Project) {
-        target.dependencies.add(COMPILE_ONLY_CONFIG, ANNOTATIONS_COORDINATES)
+        target.dependencies.add(COMPILE_ONLY_CONFIG, annotationsCoordinates)
     }
 
     private fun configureKspArguments(target: Project, extension: PreviewToolkitExtension) {

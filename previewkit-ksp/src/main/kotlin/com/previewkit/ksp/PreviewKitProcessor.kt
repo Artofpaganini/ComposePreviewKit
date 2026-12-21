@@ -7,8 +7,10 @@ import com.google.devtools.ksp.symbol.KSAnnotated
 import com.previewkit.ksp.context.KspProviderContext
 import com.previewkit.ksp.emit.ArgumentBuilder
 import com.previewkit.ksp.emit.FunctionEmitter
+import com.previewkit.ksp.emit.ModelBuildCheck
 import com.previewkit.ksp.emit.SurfaceEmitter
 import com.previewkit.ksp.emit.loadArgProviders
+import com.previewkit.ksp.emit.toFactoryNames
 import com.previewkit.ksp.faker.loadWords
 import com.previewkit.ksp.manifest.UnsupportedManifestSink
 import com.previewkit.ksp.resolve.KSP_ARG_REGISTRY
@@ -18,7 +20,6 @@ import com.previewkit.ksp.resolve.MultipreviewCatalog
 import com.previewkit.ksp.resolve.TypeOverrideSource
 import com.previewkit.ksp.resolve.WithPreviewCollector
 import com.previewkit.ksp.resolve.buildCompoundSimpleName
-import com.previewkit.ksp.resolve.buildFunctionName
 import com.squareup.kotlinpoet.MemberName
 
 private const val KSP_ARG_GATE_NAME_KEY = "previewkit.gateArgName"
@@ -57,7 +58,6 @@ internal class PreviewKitProcessor(
         val argProviders = loadArgProviders()
 
         val argumentBuilder = ArgumentBuilder(
-            logger = logger,
             words = words,
             argProviders = argProviders,
             collectionSize = options[KSP_ARG_COLLECTION_SIZE]?.toIntOrNull() ?: DEFAULT_COLLECTION_SIZE,
@@ -80,16 +80,15 @@ internal class PreviewKitProcessor(
         val manifestSink = UnsupportedManifestSink()
         val targets = if (gateEnabled) WithPreviewCollector(logger, manifestSink).collect(resolver) else emptyList()
 
-        val models = ModelCollector(logger).collect(resolver, targets)
+        val collectedModels = ModelCollector(logger).collect(resolver, targets)
+        val buildCheck = ModelBuildCheck(
+            logger = logger,
+            argumentBuilder = argumentBuilder,
+            typeOverrideSource = typeOverrideSource,
+        )
+        val models = buildCheck.filterBuildable(collectedModels)
 
-        val processedModels: Map<String, MemberName> = models
-            .mapNotNull { model ->
-                val fqn = declarationFqn(model.declaration) ?: return@mapNotNull null
-                val packageName = model.declaration.packageName.asString()
-                val functionName = buildFunctionName(model.declaration)
-                fqn to MemberName(packageName, functionName)
-            }
-            .toMap()
+        val processedModels: Map<String, MemberName> = toFactoryNames(models)
 
         val processedProviders: Map<String, MemberName> = models
             .mapNotNull { model ->

@@ -3,6 +3,7 @@ package com.previewkit.ksp.resolve
 import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.FunctionKind
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Visibility
@@ -12,6 +13,9 @@ internal const val WITH_PREVIEW_FQN = "com.previewkit.annotation.WithPreview"
 
 private const val REASON_PRIVATE_FUNCTION = "private function"
 private const val REASON_LOCAL_FUNCTION = "local function"
+private const val REASON_MEMBER_FUNCTION = "member function (call requires a receiver)"
+private const val REASON_EXTENSION_FUNCTION = "extension function (call requires a receiver)"
+private const val REASON_DUPLICATE_TARGET = "duplicate @WithPreview target in package, wrapper file already generated"
 
 /**
  * Собирает функции, помеченные @WithPreview, и читает параметры аннотации.
@@ -22,10 +26,20 @@ internal class WithPreviewCollector(
 ) {
 
     internal fun collect(resolver: Resolver): List<WithPreviewTarget> {
-        return resolver.getSymbolsWithAnnotation(WITH_PREVIEW_FQN)
+        val targets = mutableListOf<WithPreviewTarget>()
+        val seenKeys = mutableSetOf<Pair<String, String>>()
+        resolver.getSymbolsWithAnnotation(WITH_PREVIEW_FQN)
             .filterIsInstance<KSFunctionDeclaration>()
             .mapNotNull { function -> buildTarget(function) }
-            .toList()
+            .forEach { target ->
+                val key = target.function.packageName.asString() to target.function.simpleName.asString()
+                if (seenKeys.add(key)) {
+                    targets += target
+                } else {
+                    recordSkip(target.function, REASON_DUPLICATE_TARGET)
+                }
+            }
+        return targets
     }
 
     private fun buildTarget(function: KSFunctionDeclaration): WithPreviewTarget? {
@@ -44,6 +58,15 @@ internal class WithPreviewCollector(
             return null
         }
 
+        if (function.extensionReceiver != null) {
+            recordSkip(function, REASON_EXTENSION_FUNCTION)
+            return null
+        }
+        if (function.functionKind == FunctionKind.MEMBER) {
+            recordSkip(function, REASON_MEMBER_FUNCTION)
+            return null
+        }
+
         val annotation = function.annotations.find { annotation ->
             annotation.annotationType.resolve().declaration.qualifiedName?.asString() == WITH_PREVIEW_FQN
         } ?: return null
@@ -52,6 +75,20 @@ internal class WithPreviewCollector(
             function = function,
             variant = readVariant(annotation),
         )
+    }
+
+    private fun recordSkip(
+        function: KSFunctionDeclaration,
+        reason: String,
+    ) {
+        val simpleName = function.simpleName.asString()
+        manifestSink.recordSkippedFunction(
+            sourceFilePath = function.containingFile?.filePath.orEmpty(),
+            packageName = function.packageName.asString(),
+            functionName = simpleName,
+            reason = reason,
+        )
+        logger.warn("WithPreview: skipping '$simpleName' — $reason")
     }
 
     private fun readVariant(annotation: KSAnnotation): Int {

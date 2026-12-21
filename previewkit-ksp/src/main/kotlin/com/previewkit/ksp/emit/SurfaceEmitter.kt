@@ -11,6 +11,7 @@ import com.previewkit.ksp.manifest.UnsupportedManifestSink
 import com.previewkit.ksp.resolve.PreviewAnnotationRef
 import com.previewkit.ksp.resolve.TypeOverrideSource
 import com.previewkit.ksp.resolve.declarationFqn
+import com.previewkit.ksp.resolve.withoutAlias
 import com.previewkit.ksp.resolve.WithPreviewTarget
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
@@ -420,7 +421,7 @@ internal class SurfaceEmitter(
         target: WithPreviewTarget,
         problems: MutableList<String>,
     ): CodeBlock? {
-        val resolvedType = param.type.resolve()
+        val resolvedType = param.type.resolve().withoutAlias()
 
         if (resolvedType.isFunctionType || resolvedType.isSuspendFunctionType) {
             return lambdaBodyCode(resolvedType)
@@ -502,14 +503,16 @@ internal class SurfaceEmitter(
         val params = target.function.parameters.toList()
         val requiredModelParams = params.filter { param ->
             if (param.hasDefault) return@filter false
-            val resolved = param.type.resolve()
+            val resolved = param.type.resolve().withoutAlias()
             !resolved.isFunctionType && !resolved.isSuspendFunctionType
         }
         if (requiredModelParams.size != 1) return null
 
         val variedParam = requiredModelParams.first()
         val variedName = variedParam.name?.asString() ?: return null
-        val variedFqn = declarationFqn(variedParam.type.resolve().declaration) ?: return null
+        val variedResolved = variedParam.type.resolve().withoutAlias()
+        if (variedResolved.arguments.isNotEmpty()) return null
+        val variedFqn = declarationFqn(variedResolved.declaration) ?: return null
         val providerName = processedProviders[variedFqn] ?: return null
         val variedType = ClassName.bestGuess(variedFqn)
 
@@ -524,13 +527,16 @@ internal class SurfaceEmitter(
         val argsCode = CodeBlock.builder()
         for ((index, param) in params.withIndex()) {
             val name = param.name?.asString() ?: return null
+            val resolvedParam = param.type.resolve().withoutAlias()
             when {
                 param == variedParam -> {
                     argsCode.add("%N = %N,\n", name, name)
                 }
                 param.hasDefault -> Unit
-                param.type.resolve().let { type -> type.isFunctionType || type.isSuspendFunctionType } -> {
-                    argsCode.add("%N = {},\n", name)
+                resolvedParam.isFunctionType || resolvedParam.isSuspendFunctionType -> {
+                    argsCode.add("%N = ", name)
+                    argsCode.add(lambdaBodyCode(resolvedParam))
+                    argsCode.add(",\n")
                 }
                 else -> {
                     val result = argumentBuilder.buildArgument(

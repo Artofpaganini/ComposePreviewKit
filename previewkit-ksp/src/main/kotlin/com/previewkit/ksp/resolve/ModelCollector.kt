@@ -66,10 +66,13 @@ internal class ModelCollector(private val logger: KSPLogger) {
 
     private fun collectTransitive(type: KSType, resolver: Resolver, depth: Int) {
         if (depth > MAX_TRANSITIVE_DEPTH) return
-        val (decl, model) = resolveCollectible(type) ?: return
-        addModel(model)
-        traverseModelFields(decl, model, resolver, depth)
-        type.arguments.forEach { typeArg ->
+        val unwrappedType = type.withoutAlias()
+        val collectible = resolveCollectible(unwrappedType)
+        if (collectible != null) {
+            addModel(collectible.second)
+            traverseModelFields(collectible.first, collectible.second, resolver, depth)
+        }
+        unwrappedType.arguments.forEach { typeArg ->
             typeArg.type?.resolve()?.let { argType -> collectTransitive(argType, resolver, depth + 1) }
         }
     }

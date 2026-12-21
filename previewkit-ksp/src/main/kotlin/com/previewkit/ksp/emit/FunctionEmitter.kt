@@ -344,13 +344,6 @@ internal class FunctionEmitter(
     }
 
     private fun logSkip(isAnnotated: Boolean, className: String, reason: String) {
-        if (isAnnotated) {
-            logger.error(
-                "PreviewKit: @PreviewMock on '$className' cannot generate factory — $reason. " +
-                    "Annotate nested types with @PreviewMock or use only supported types.",
-            )
-        } else {
-            logger.warn("PreviewKit: skipping '$className' (auto-scan) — $reason")
-        }
+        logModelSkip(logger, isAnnotated, className, reason)
     }
 }

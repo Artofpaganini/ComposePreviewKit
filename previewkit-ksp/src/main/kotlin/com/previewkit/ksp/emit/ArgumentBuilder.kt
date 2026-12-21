@@ -1,7 +1,6 @@
 package com.previewkit.ksp.emit
 
 import com.google.devtools.ksp.getVisibility
-import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -16,6 +15,7 @@ import com.previewkit.ksp.resolve.TypeOverrideSource
 import com.previewkit.ksp.resolve.buildClassName
 import com.previewkit.ksp.resolve.declarationFqn
 import com.previewkit.ksp.resolve.findConcreteSubclasses
+import com.previewkit.ksp.resolve.withoutAlias
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.MemberName
 import java.util.ServiceLoader
@@ -44,9 +44,7 @@ private const val FQN_MUTABLE_FLOAT_STATE = "androidx.compose.runtime.MutableFlo
 private const val FQN_DOUBLE_STATE = "androidx.compose.runtime.DoubleState"
 private const val FQN_MUTABLE_DOUBLE_STATE = "androidx.compose.runtime.MutableDoubleState"
 private const val FQN_SNAPSHOT_STATE_LIST = "androidx.compose.runtime.snapshots.SnapshotStateList"
-private const val FQN_SNAPSHOT_STATE_LIST_ALIAS = "androidx.compose.runtime.SnapshotStateList"
 private const val FQN_SNAPSHOT_STATE_MAP = "androidx.compose.runtime.snapshots.SnapshotStateMap"
-private const val FQN_SNAPSHOT_STATE_MAP_ALIAS = "androidx.compose.runtime.SnapshotStateMap"
 
 private val REMEMBER_MEMBER = MemberName("androidx.compose.runtime", "remember")
 private val MUTABLE_STATE_MEMBER = MemberName("androidx.compose.runtime", "mutableStateOf")
@@ -58,7 +56,6 @@ private val MUTABLE_STATE_LIST_MEMBER = MemberName("androidx.compose.runtime", "
 private val MUTABLE_STATE_MAP_MEMBER = MemberName("androidx.compose.runtime", "mutableStateMapOf")
 
 internal class ArgumentBuilder(
-    private val logger: KSPLogger,
     private val words: List<String>,
     private val argProviders: List<PreviewArgProvider>,
     private val collectionSize: Int,
@@ -79,7 +76,7 @@ internal class ArgumentBuilder(
         depth: Int = 0,
         visited: Set<String> = emptySet(),
     ): Result {
-        val resolvedType = parameter.type.resolve()
+        val resolvedType = parameter.type.resolve().withoutAlias()
         val isNullable = resolvedType.isMarkedNullable
         val result = buildTypedArgument(
             parameter = parameter,
@@ -143,7 +140,8 @@ internal class ArgumentBuilder(
         depth: Int,
         visited: Set<String>,
     ): Result {
-        val declaration = type.declaration
+        val unwrappedType = type.withoutAlias()
+        val declaration = unwrappedType.declaration
         val fqn = declarationFqn(declaration)
             ?: return Result.Unsupported("type with unknown FQN")
 
@@ -174,7 +172,7 @@ internal class ArgumentBuilder(
             FQN_STRING -> return Result.Success(buildStringArgument(effectiveParamIndex))
         }
 
-        val typeArguments = type.arguments
+        val typeArguments = unwrappedType.arguments
         when (fqn) {
             FQN_LIST -> return buildCollectionArgument(
                 elementTypes = typeArguments,
@@ -219,7 +217,7 @@ internal class ArgumentBuilder(
                 context = context,
                 inComposableContext = inComposableContext,
                 depth = depth,
-                visited = visited + fqn,
+                visited = visited,
             )
             FQN_INT_STATE, FQN_MUTABLE_INT_STATE -> return buildScalarStateHolderArgument(
                 factoryMember = MUTABLE_INT_STATE_MEMBER,
@@ -241,7 +239,7 @@ internal class ArgumentBuilder(
                 valueCode = buildDoubleArgument(effectiveParamIndex),
                 inComposableContext = inComposableContext,
             )
-            FQN_SNAPSHOT_STATE_LIST, FQN_SNAPSHOT_STATE_LIST_ALIAS -> return buildSnapshotStateListArgument(
+            FQN_SNAPSHOT_STATE_LIST -> return buildSnapshotStateListArgument(
                 typeArguments = typeArguments,
                 paramIndex = paramIndex,
                 processedModels = processedModels,
@@ -251,7 +249,7 @@ internal class ArgumentBuilder(
                 depth = depth,
                 visited = visited,
             )
-            FQN_SNAPSHOT_STATE_MAP, FQN_SNAPSHOT_STATE_MAP_ALIAS -> return buildSnapshotStateMapArgument(
+            FQN_SNAPSHOT_STATE_MAP -> return buildSnapshotStateMapArgument(
                 typeArguments = typeArguments,
                 paramIndex = paramIndex,
                 processedModels = processedModels,
@@ -323,7 +321,7 @@ internal class ArgumentBuilder(
     }
 
     private fun variantExpression(offset: Int): String =
-        if (offset == 0) "variant" else "variant + $offset"
+        if (offset == 0) "variant" else "(variant + $offset)"
 
     private fun buildIntArgument(effectiveParamIndex: Int): CodeBlock =
         CodeBlock.of("variant + %L", effectiveParamIndex + 1)
@@ -740,7 +738,7 @@ internal class ArgumentBuilder(
         if (typeArguments.isEmpty()) {
             return Result.Unsupported("State with no/unresolvable type argument")
         }
-        val valueType = typeArguments[0].type?.resolve()
+        val valueType = typeArguments[0].type?.resolve()?.withoutAlias()
             ?: return Result.Unsupported("State with no/unresolvable type argument")
         val valueResult = buildFromType(
             type = valueType,
@@ -749,13 +747,14 @@ internal class ArgumentBuilder(
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             context = context,
-            inComposableContext = inComposableContext,
+            inComposableContext = false,
             depth = depth + 1,
             visited = visited,
         )
-        val valueCode = when (valueResult) {
-            is Result.Success -> valueResult.code
-            is Result.Unsupported -> return Result.Unsupported("State value: ${valueResult.reason}")
+        val valueCode = when {
+            valueResult is Result.Success -> valueResult.code
+            valueType.isMarkedNullable -> CodeBlock.of("null")
+            else -> return Result.Unsupported("State value: ${(valueResult as Result.Unsupported).reason}")
         }
         val creationCode = CodeBlock.builder()
             .add("%M(", MUTABLE_STATE_MEMBER)
@@ -797,7 +796,7 @@ internal class ArgumentBuilder(
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             context = context,
-            inComposableContext = inComposableContext,
+            inComposableContext = false,
             depth = depth,
             visited = visited,
         ),
@@ -821,7 +820,7 @@ internal class ArgumentBuilder(
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             context = context,
-            inComposableContext = inComposableContext,
+            inComposableContext = false,
             depth = depth,
             visited = visited,
         ),
@@ -875,9 +874,8 @@ internal class ArgumentBuilder(
 
         val ctorVisibility = ctor.getVisibility()
         if (ctorVisibility != Visibility.PUBLIC) {
-            logger.warn(
-                "PreviewKit: inline build for $fqn — constructor is $ctorVisibility, " +
-                    "generated code will not compile (R-B cross-module risk).",
+            return Result.Unsupported(
+                "inline build for $fqn requires public primary constructor, actual: $ctorVisibility",
             )
         }
 
@@ -891,7 +889,7 @@ internal class ArgumentBuilder(
             val paramName = param.name?.asString()
                 ?: return Result.Unsupported("unnamed constructor parameter at index $index in $fqn")
 
-            val resolvedParamType = param.type.resolve()
+            val resolvedParamType = param.type.resolve().withoutAlias()
             val isParamNullable = resolvedParamType.isMarkedNullable
 
             if (resolvedParamType.declaration.qualifiedName?.asString() == FQN_INT) {

@@ -10,6 +10,7 @@ private const val MANIFEST_HEADER = "previewkit-unsupported-v1"
 
 private const val KIND_UNSUPPORTED_PARAMETER = "unsupported_parameter"
 private const val KIND_PRIVATE_OR_LOCAL_FUNCTION = "private_or_local_function"
+private const val KIND_SKIPPED_FUNCTION = "skipped_function"
 
 private const val FIELD_SEPARATOR = '\t'
 private const val LINE_SEPARATOR = '\n'
@@ -64,6 +65,23 @@ internal class UnsupportedManifestSink {
     ) {
         records += UnsupportedManifestRecord(
             kind = KIND_PRIVATE_OR_LOCAL_FUNCTION,
+            sourceFilePath = sourceFilePath,
+            packageName = packageName,
+            functionName = functionName,
+            paramName = "",
+            typeFqn = "",
+            reason = reason,
+        )
+    }
+
+    internal fun recordSkippedFunction(
+        sourceFilePath: String,
+        packageName: String,
+        functionName: String,
+        reason: String,
+    ) {
+        records += UnsupportedManifestRecord(
+            kind = KIND_SKIPPED_FUNCTION,
             sourceFilePath = sourceFilePath,
             packageName = packageName,
             functionName = functionName,

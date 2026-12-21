@@ -41,6 +41,14 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
+tasks.named<ProcessResources>("processResources") {
+    val expanded = mapOf("previewkitVersion" to version.toString())
+    inputs.properties(expanded)
+    filesMatching("previewkit-plugin.properties") {
+        expand(expanded)
+    }
+}
+
 kotlin {
     jvmToolchain(21)
 }
