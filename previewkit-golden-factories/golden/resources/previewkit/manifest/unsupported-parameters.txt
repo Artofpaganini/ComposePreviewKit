@@ -1,0 +1,3 @@
+previewkit-unsupported-v1
+unsupported_parameter	/Users/Victor/work/ComposePreviewKit/previewkit-golden-factories/src/main/kotlin/com/previewkit/golden/GoldenScreens.kt	com.previewkit.golden	GoldenFactoryScreen	secretValue	com.previewkit.golden.GoldenSecretValue	value class com.previewkit.golden.GoldenSecretValue constructor is PRIVATE
+unsupported_parameter	/Users/Victor/work/ComposePreviewKit/previewkit-golden-factories/src/main/kotlin/com/previewkit/golden/GoldenScreens.kt	com.previewkit.golden	GoldenFactoryScreen	secrets	com.previewkit.golden.GoldenSecretModel	inline build for com.previewkit.golden.GoldenSecretModel requires public primary constructor, actual: PRIVATE
