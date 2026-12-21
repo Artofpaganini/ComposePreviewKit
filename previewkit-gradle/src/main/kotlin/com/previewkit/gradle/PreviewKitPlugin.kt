@@ -37,8 +37,10 @@ private val kspCoreCoordinates: String by lazy {
 private const val KSP_COMMON_METADATA_CONFIG = "kspCommonMainMetadata"
 private const val KSP_COMMON_METADATA_TASK = "kspCommonMainKotlinMetadata"
 private const val GENERATED_COMMON_MAIN_DIR = "build/generated/ksp/metadata/commonMain/kotlin"
+private const val KSP_MAIN_CONFIG = "ksp"
 private const val KSP_DEBUG_CONFIG = "kspDebug"
 private const val KSP_DEBUG_TASK = "kspDebugKotlin"
+private const val PROCESSOR_CLASSPATH_SUFFIX = "ProcessorClasspath"
 private const val COMPILE_ONLY_CONFIG = "compileOnly"
 
 private const val COMMON_MAIN_SOURCE_SET = "commonMain"
@@ -101,12 +103,13 @@ class PreviewKitPlugin : Plugin<Project> {
         }
 
         target.afterEvaluate { evaluated ->
-            evaluated.dependencies.add(KSP_COMMON_METADATA_CONFIG, kspCoreCoordinates)
-            evaluated.configurations.matching { config -> config.name == KSP_DEBUG_CONFIG }
+            val kmpApplied = evaluated.pluginManager.hasPlugin(KMP_PLUGIN_ID)
+            evaluated.configurations
+                .matching { config -> processorConfigurationFilter(kmpApplied)(config.name) }
                 .configureEach { config ->
                     config.dependencies.add(evaluated.dependencies.create(kspCoreCoordinates))
                 }
-            wireMockProviders(evaluated, extension)
+            wireMockProviders(evaluated, extension, kmpApplied)
             configureKspArguments(evaluated, extension)
         }
     }
@@ -131,13 +134,18 @@ class PreviewKitPlugin : Plugin<Project> {
         // so the dependency stays a lazy provider and silently resolves to nothing when absent
         target.tasks.withType(KotlinCompilationTask::class.java).configureEach { task ->
             if (task.name != KSP_COMMON_METADATA_TASK) {
-                task.dependsOn(
-                    target.provider {
-                        target.tasks.matching { candidate -> candidate.name == KSP_COMMON_METADATA_TASK }
-                    },
-                )
+                task.dependsOn(metadataTaskProvider(target))
             }
         }
+        target.tasks.configureEach { task ->
+            if (task.name.startsWith("ksp") && task.name != KSP_COMMON_METADATA_TASK) {
+                task.dependsOn(metadataTaskProvider(target))
+            }
+        }
+    }
+
+    private fun metadataTaskProvider(target: Project) = target.provider {
+        target.tasks.matching { candidate -> candidate.name == KSP_COMMON_METADATA_TASK }
     }
 
     private fun registerPreviewsTask(target: Project, kspTaskName: String) {
@@ -152,10 +160,11 @@ class PreviewKitPlugin : Plugin<Project> {
         target.dependencies.add(COMPILE_ONLY_CONFIG, annotationsCoordinates)
     }
 
-    private fun wireMockProviders(target: Project, extension: PreviewToolkitExtension) {
+    private fun wireMockProviders(target: Project, extension: PreviewToolkitExtension, kmpApplied: Boolean) {
         val notations = extension.mockProviders.getOrElse(emptyList())
         if (notations.isEmpty()) return
-        target.configurations.matching { config -> config.name.startsWith(KSP_CONFIG_PREFIX) }.configureEach { config ->
+        val filter = kspConfigurationFilter(kmpApplied)
+        target.configurations.matching { config -> filter(config.name) }.configureEach { config ->
             for (notation in notations) {
                 config.dependencies.add(mockProviderDependency(target, notation))
             }
@@ -171,6 +180,25 @@ class PreviewKitPlugin : Plugin<Project> {
         } else {
             target.dependencies.create(notation)
         }
+
+    private fun processorConfigurationFilter(kmpApplied: Boolean): (String) -> Boolean =
+        if (kmpApplied) {
+            { configName -> configName == KSP_COMMON_METADATA_CONFIG }
+        } else {
+            { configName -> isProcessorConfiguration(configName) }
+        }
+
+    private fun kspConfigurationFilter(kmpApplied: Boolean): (String) -> Boolean =
+        when (kmpApplied) {
+            true -> { configName -> configName.startsWith(KSP_CONFIG_PREFIX) && configName != KSP_MAIN_CONFIG }
+            false -> { configName -> configName.startsWith(KSP_CONFIG_PREFIX) }
+        }
+
+    private fun isProcessorConfiguration(configName: String): Boolean =
+        configName == KSP_MAIN_CONFIG ||
+            configName == KSP_COMMON_METADATA_CONFIG ||
+            configName == KSP_DEBUG_CONFIG ||
+            (configName.startsWith(KSP_CONFIG_PREFIX) && configName.endsWith(PROCESSOR_CLASSPATH_SUFFIX))
 
     private fun configureKspArguments(target: Project, extension: PreviewToolkitExtension) {
         val gateArgName = extension.gateArgName.getOrElse(DEFAULT_GATE_ARG_NAME)

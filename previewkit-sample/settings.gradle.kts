@@ -3,6 +3,7 @@
 rootProject.name = "previewkit-sample"
 
 pluginManagement {
+    includeBuild("..")
     repositories {
         google {
             mavenContent {
