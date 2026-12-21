@@ -115,10 +115,13 @@ viewport 24). Int с `@DrawableRes`/`@StringRes`/`@ColorRes` получает п
 разрешается, guard проваливает цепочку дальше и тот же параметр остаётся скаляром
 `variant + N` — слепой `android.R.*` в commonMain не пишется. Int с нераспознанной
 `androidx.annotation.*Res`-аннотацией (`@DimenRes`, `@LayoutRes`, ...) — Unsupported
-с причиной в любом раунде (раньше молча печатался мусор `variant + N`): модель с
-таким параметром не получает фабрику (warn в авто-скане; `@PreviewMock` на такой
-модели — KSP error), обязательный параметр обёртки получает TODO-заглушку, а при
-`previewkit.strict=true` — ошибка сборки. Встроенные `Painter`/`ImageVector`/resId
+с причиной в android- и JVM-раундах. В commonMain-раунде KMP аннотации
+`androidx.annotation.*Res` процессору не видны (KSP отдаёт их как error-типы):
+параметр остаётся скаляром `variant + N`, фабрика модели генерируется, поведение
+не меняется. В android- и JVM-раундах модель с таким параметром не получает фабрику
+(warn в авто-скане; `@PreviewMock` на такой модели — KSP error), обязательный
+параметр обёртки получает TODO-заглушку, а при `previewkit.strict=true` — ошибка
+сборки. Встроенные `Painter`/`ImageVector`/resId
 стоят в цепочке раньше SPI `PreviewArgProvider` — провайдер не увидит эти типы.
 
 Свой тип (например `android.net.Uri`): реализуй `TypeMockProvider`, зарегистрируй в
@@ -131,10 +134,12 @@ viewport 24). Int с `@DrawableRes`/`@StringRes`/`@ColorRes` получает п
 
 classpath артефакта с провайдерами обязан попасть в **ksp-конфигурацию**
 процессора, а не в `implementation` — процессор видит только classpath ksp-задачи.
-Без DSL это ручная зависимость (`kspDebug(project(":my-providers"))`,
-`kspCommonMainMetadata(...)` и т.п.). DSL плагина добавляет артефакт в те же
-процессорные ksp-конфигурации, куда ставится процессор: debug-варианты android и
-metadata-конфигурация KMP:
+Ручная зависимость (`kspDebug(project(":my-providers"))`,
+`kspCommonMainMetadata(...)` и т.п.) работает на старом KSP; на AGP 9.5.3 +
+KSP 2.3.14 процессорный classpath — отдельные `ksp<Variant>...ProcessorClasspath`
+конфигурации, используй DSL. В не-KMP модулях DSL кладёт артефакт в те же
+конфигурации, что и процессор (debug-варианты android); в KMP — во ВСЕ
+ksp*-конфигурации, кроме `ksp` (deprecated в KMP) и служебных `kspPlugin*`:
 
 ```kotlin
 previewToolkit {
@@ -223,10 +228,11 @@ class StateFlowMockProvider : TypeMockProvider {
    зарегистрированной фабрикой получает фабрику вместо `Color.Magenta`/`16.dp`.
 2. **resId-Int'ы в android-раундах:** `@DrawableRes`/`@StringRes`/`@ColorRes` Int
    теперь получает `android.R.*` плейсхолдер вместо `variant + N`.
-3. **Нераспознанные `androidx.annotation.*Res`** (`@DimenRes`, ...): вместо
-   мусорного `variant + N` — Unsupported. Обёртка получает TODO-заглушку, модель
-   не получает фабрику; `@PreviewMock` на такой модели — KSP error, и
-   `previewkit.strict=true` тоже делает это ошибкой сборки.
+3. **Нераспознанные `androidx.annotation.*Res`** (`@DimenRes`, ...) в android- и
+   JVM-раундах: вместо мусорного `variant + N` — Unsupported. Обёртка получает
+   TODO-заглушку, модель не получает фабрику; `@PreviewMock` на такой модели —
+   KSP error, и `previewkit.strict=true` тоже делает это ошибкой сборки. В
+   commonMain-раунде KMP без изменений (скаляр `variant + N`).
 4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
    и иконка через `ImageVector.Builder`.
 
