@@ -39,6 +39,7 @@ include(":previewkit-ksp")
 include(":previewkit-gradle")
 include(":previewkit-golden-provider")
 include(":previewkit-golden-factories")
+include(":previewkit-golden-factories-only")
 include(":previewkit-golden-wrappers")
 if (System.getenv("CI") == null || System.getenv("PREVIEWKIT_RELEASE") == "true") {
     include(":previewkit-idea")
