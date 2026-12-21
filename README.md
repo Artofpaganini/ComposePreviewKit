@@ -44,10 +44,11 @@ configure<PreviewToolkitExtension> {
 ```
 
 Требования: compose-runtime и tooling-preview в зависимостях модуля. KMP-модуль
-(с metadata-компиляцией) поддержан из коробки: фабрики и обёртки генерируются в
-metadata/commonMain, обёртки — и в android-компиляциях. Android-only модуль
-(`com.android.library`/`com.android.application`) тоже работает без настройки:
-фабрики и обёртки генерируются в debug-варианте.
+(с metadata-компиляцией) поддержан из коробки: в metadata/commonMain генерируются
+только фабрики; обёртки для KMP-модулей не генерируются (подробности в
+«Изменения 0.1.6»). Android-only модуль (`com.android.library`/
+`com.android.application`) тоже работает без настройки: фабрики и обёртки
+генерируются в debug-варианте.
 
 ## Свои аннотации поверхностей и бокс проекта
 
@@ -236,6 +237,33 @@ class StateFlowMockProvider : TypeMockProvider {
 4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
    и иконка через `ImageVector.Builder`.
 
+## Изменения 0.1.6
+
+- **`previewkit.generate` не задан -> AUTO вместо FACTORIES_AND_WRAPPERS.**
+  Раньше отсутствие аргумента давало FACTORIES_AND_WRAPPERS во всех раундах,
+  и KMP-модуль получал обёртки в metadata/commonMain — вопреки контракту AUTO
+  (metadata -> FACTORIES_ONLY). Теперь дефолт контрактируется: metadata/JVM/iOS
+  компиляции -> FACTORIES_ONLY (только фабрики), android-компиляции ->
+  FACTORIES_AND_WRAPPERS.
+- **KMP-модули больше не получают обёртки из metadata/commonMain.** Обёртки
+  генерируются только в android-раундах; подключение per-target android-раундов
+  для KMP-модулей — отдельная задача 0.1.6. Если обёртки в metadata/commonMain
+  нужны прямо сейчас — задай `previewkit.generate=FACTORIES_AND_WRAPPERS`
+  явно (аргумент применяется ко всем раундам модуля).
+- **Android-only модули без изменений:** `com.android.library`/
+  `com.android.application` без KMP по-прежнему генерируют фабрики и обёртки
+  в debug-варианте. Debug-раунд процессора у такого модуля единственный, и AUTO
+  там даёт FACTORIES_AND_WRAPPERS: literal WRAPPERS_ONLY оставлял бы обёртки
+  без фабрик (воспроизведено на previewkit-sample-android).
+- **Неизвестное значение `previewkit.generate`** (заданное, но нераспознанное)
+  по-прежнему даёт FACTORIES_AND_WRAPPERS — поведение не менялось.
+- **Golden-харнесс:** `previewkit-golden-factories` теперь эталон
+  FACTORIES_ONLY-вывода: модуль идёт без явного аргумента и тем самым фиксирует
+  дефолт AUTO -> FACTORIES_ONLY на non-Android компиляции. Эталон обёртки и
+  unsupported-манифест для JVM-раунда снят; эти артефакты остаются под
+  эталонами `previewkit-golden-wrappers` (FACTORIES_AND_WRAPPERS, Android
+  debug).
+
 ## Изменения 0.1.5
 
 - **Новая цепочка приоритетов override'ов:** SPI `TypeMockProvider` ->
@@ -381,6 +409,6 @@ warn-логе KSP):
 | `previewkit-config-api` | SPI-контракты: `TypeMockProvider`, `PreviewArgProvider`, `FakerSource` |
 | `previewkit-gradle` | Переносимый плагин `io.github.artofpaganini.previewkit` (DSL `previewToolkit`) + таск `previewCoverageReport` |
 | `previewkit-idea` | IDEA/Android Studio плагин: гаттер, Regenerate Previews, инспекции |
-| `previewkit-golden-factories` / `previewkit-golden-wrappers` / `previewkit-golden-provider` | Golden-харнесс: фикстуры, тестовый SPI-провайдер, эталоны сгенерированного вывода |
+| `previewkit-golden-factories` / `previewkit-golden-wrappers` / `previewkit-golden-provider` | Golden-харнесс: фикстуры, тестовый SPI-провайдер, эталоны FACTORIES_ONLY-вывода (JVM) и FACTORIES_AND_WRAPPERS (Android debug) |
 | `previewkit-sample` | Standalone KMP-песочница (jvm + iOS) |
 | `previewkit-sample-android` | Standalone android-only песочница (com.android.library + AndroidX compose, SPI-провайдер через mockProviders) |
