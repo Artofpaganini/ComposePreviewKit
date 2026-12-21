@@ -40,10 +40,6 @@ kotlin {
 val goldenGeneratedDir = layout.buildDirectory.dir("generated/ksp/debug")
 val goldenBaselineDir = layout.projectDirectory.dir("golden")
 
-tasks.configureEach {
-    if (name.startsWith("lint")) enabled = false
-}
-
 val goldenCheck = tasks.register<GoldenOutputTask>("goldenCheck") {
     group = "verification"
     description = "Diff KSP generated factory and wrapper output against golden baselines"

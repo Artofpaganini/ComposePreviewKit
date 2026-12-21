@@ -110,12 +110,16 @@ class -> inline-сбор data class. Явные фабрики проекта б
 Встроенные подстановки для графиков: `Painter` -> `ColorPainter(Color.Magenta)`,
 `ImageVector` -> видимая фигура через `ImageVector.Builder` (треугольник в
 viewport 24). Int с `@DrawableRes`/`@StringRes`/`@ColorRes` получает плейсхолдеры
-`android.R.drawable.ic_delete` / `android.R.string.ok` / `android.R.color.holo_blue_bright`.
-Плейсхолдеры эмитятся только если `android.R` разрешается в текущей компиляции:
-в commonMain-компиляциях KMP цепочка проваливается дальше (scalar Int), слепой
-`android.R.*` в commonMain не пишется. Int с нераспознанной `androidx.annotation.*Res`
-аннотацией (`@DimenRes`, `@LayoutRes`, ...) — Unsupported с причиной (раньше
-молча печатался мусор `variant + N`).
+`android.R.drawable.ic_delete` / `android.R.string.ok` / `android.R.color.holo_blue_bright`
+— только в android- и JVM-раундах; в commonMain-компиляциях KMP `android.R` не
+разрешается, guard проваливает цепочку дальше и тот же параметр остаётся скаляром
+`variant + N` — слепой `android.R.*` в commonMain не пишется. Int с нераспознанной
+`androidx.annotation.*Res`-аннотацией (`@DimenRes`, `@LayoutRes`, ...) — Unsupported
+с причиной в любом раунде (раньше молча печатался мусор `variant + N`): модель с
+таким параметром не получает фабрику (warn в авто-скане; `@PreviewMock` на такой
+модели — KSP error), обязательный параметр обёртки получает TODO-заглушку, а при
+`previewkit.strict=true` — ошибка сборки. Встроенные `Painter`/`ImageVector`/resId
+стоят в цепочке раньше SPI `PreviewArgProvider` — провайдер не увидит эти типы.
 
 Свой тип (например `android.net.Uri`): реализуй `TypeMockProvider`, зарегистрируй в
 `META-INF/services` — модуль берёт мок из твоего провайдера.
@@ -142,7 +146,7 @@ previewToolkit {
 Провайдеры загружаются через ServiceLoader: файл
 `META-INF/services/com.previewkit.config.TypeMockProvider` (или
 `...PreviewArgProvider`) с FQN класса провайдера. Найденные провайдеры логируются
-в warn-логе KSP (`PreviewKit: SPI TypeMockProvider(s): ...`).
+в info-логе KSP (`PreviewKit: SPI TypeMockProvider(s): ...`).
 
 `typeFactory` — escape hatch без SPI-модуля: точечная фабрика для типа:
 
@@ -210,32 +214,49 @@ class StateFlowMockProvider : TypeMockProvider {
   тело `{ TODO("PreviewKit: собери это руками") }` — пустая лямбда для такого возврата
   не компилируется.
 
+## Breaking changes 0.1.5
+
+Без правок с твоей стороны сгенерированный вывод для тех же моделей меняется:
+
+1. **Приоритет override'ов:** `previewMock.factories` (DSL `typeFactory`) теперь
+   бьют built-ins — параметр `Color`/`Dp`/`TextUnit`/`Shape`/`Brush` с
+   зарегистрированной фабрикой получает фабрику вместо `Color.Magenta`/`16.dp`.
+2. **resId-Int'ы в android-раундах:** `@DrawableRes`/`@StringRes`/`@ColorRes` Int
+   теперь получает `android.R.*` плейсхолдер вместо `variant + N`.
+3. **Нераспознанные `androidx.annotation.*Res`** (`@DimenRes`, ...): вместо
+   мусорного `variant + N` — Unsupported. Обёртка получает TODO-заглушку, модель
+   не получает фабрику; `@PreviewMock` на такой модели — KSP error, и
+   `previewkit.strict=true` тоже делает это ошибкой сборки.
+4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
+   и иконка через `ImageVector.Builder`.
+
 ## Изменения 0.1.5
 
 - **Новая цепочка приоритетов override'ов:** SPI `TypeMockProvider` ->
-  `previewMock.factories` (DSL `typeFactory`) -> встроенные типы. Раньше
-  built-ins (`Color`/`Dp`/...) стояли раньше явных фабрик и забивали их — теперь
-  явный override проекта побеждает built-in (behavior change; эталоны вывода
-  зафиксированы golden-тестами).
+  `previewMock.factories` (DSL `typeFactory`) -> встроенные типы —
+  behavior change вынесен в блок Breaking changes выше; эталоны вывода
+  зафиксированы golden-тестами.
 - **Новые built-ins:** `Painter` -> `ColorPainter(Color.Magenta)`,
   `ImageVector` -> видимая фигура через `ImageVector.Builder`, Int с
   `@DrawableRes`/`@StringRes`/`@ColorRes` -> валидные `android.R.*` плейсхолдеры.
   Android-плейсхолдеры эмитятся только при разрешимом `android.R` в текущей
   компиляции: в commonMain-компиляциях KMP — fall through (scalar Int), в
-  android-компиляциях — реальный ресурс. Требуется compose-ui, где
-  `ColorPainter` лежит в `androidx.compose.ui.graphics.painter` (1.9+); на более
-  старых версиях `Painter` деградирует в Unsupported-заглушку, а не ломает сборку.
+  android-компиляциях — реальный ресурс. `ColorPainter` лежит в
+  `androidx.compose.ui.graphics.painter`; если класс не разрешается,
+  `Painter` деградирует в Unsupported-заглушку, а не ломает сборку.
 - **Int с нераспознанной `androidx.annotation.*Res`-аннотацией** (`@DimenRes`,
-  `@LayoutRes`, ...) теперь Unsupported с причиной — раньше молча печатался мусор
-  `variant + N`, который и выглядел, и работал неправильно (ловушка из ревью).
+  `@LayoutRes`, ...) — Unsupported с причиной в любом раунде; подробности
+  strict/@PreviewMock — в блоке Breaking changes выше (раньше молча печатался
+  мусор `variant + N` — ловушка из ревью).
 - **DSL `previewToolkit.mockProviders(...)`** — явное добавление артефакта(ов)
   SPI-провайдеров в процессорные ksp-конфигурации модуля, те же, что и у процессора
   (project-путь или `group:artifact:version`). Classpath провайдера обязан быть в
   ksp-конфигурации, не в `implementation`. Найденные ServiceLoader-провайдеры
   логируются при прогоне процессора.
 - **Android-only модули поддержаны из коробки:** `com.android.library`/
-  `com.android.application` без KMP генерируют фабрики и обёртки в debug —
-  раньше обёртки ссылались на фабрики, которые в этом режиме не генерировались.
+  `com.android.application` без KMP генерируют фабрики и обёртки в debug — раньше
+  такой модуль не конфигурировался вовсе: плагин требовал конфигурацию
+  `kspCommonMainMetadata`, существующую только в KMP.
 - **KMP: per-target ksp-задачи** (`kspKotlinJvm`, `kspKotlinIosSimulatorArm64`,
   `kspDebugKotlin`) получают зависимость от metadata-генерации — раньше
   multi-target KMP-модуль падал с implicit-dependency валидацией Gradle.

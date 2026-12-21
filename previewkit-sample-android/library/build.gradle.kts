@@ -29,10 +29,6 @@ previewToolkit {
     kspArg("previewkit.registry", "com.previewkit.sample.android.SampleAndroidPreviewRegistry")
 }
 
-tasks.configureEach {
-    if (name.startsWith("lint")) enabled = false
-}
-
 val checkNoComposeMultiplatformDependencies = tasks.register("checkNoComposeMultiplatformDependencies") {
     group = "verification"
     description = "Fail when Compose Multiplatform artifacts leak into the Android-only sample runtime classpath"
