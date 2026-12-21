@@ -128,8 +128,9 @@ viewport 24). Int с `@DrawableRes`/`@StringRes`/`@ColorRes` получает п
 classpath артефакта с провайдерами обязан попасть в **ksp-конфигурацию**
 процессора, а не в `implementation` — процессор видит только classpath ksp-задачи.
 Без DSL это ручная зависимость (`kspDebug(project(":my-providers"))`,
-`kspCommonMainMetadata(...)` и т.п. по всем компиляциям). DSL плагина добавляет
-артефакт сразу во все ksp-конфигурации модуля:
+`kspCommonMainMetadata(...)` и т.п.). DSL плагина добавляет артефакт в те же
+процессорные ksp-конфигурации, куда ставится процессор: debug-варианты android и
+metadata-конфигурация KMP:
 
 ```kotlin
 previewToolkit {
@@ -228,10 +229,10 @@ class StateFlowMockProvider : TypeMockProvider {
   `@LayoutRes`, ...) теперь Unsupported с причиной — раньше молча печатался мусор
   `variant + N`, который и выглядел, и работал неправильно (ловушка из ревью).
 - **DSL `previewToolkit.mockProviders(...)`** — явное добавление артефакта(ов)
-  SPI-провайдеров во все ksp-конфигурации модуля (project-путь или
-  `group:artifact:version`). Classpath провайдера обязан быть в ksp-конфигурации,
-  не в `implementation`. Найденные ServiceLoader-провайдеры логируются при
-  прогоне процессора.
+  SPI-провайдеров в процессорные ksp-конфигурации модуля, те же, что и у процессора
+  (project-путь или `group:artifact:version`). Classpath провайдера обязан быть в
+  ksp-конфигурации, не в `implementation`. Найденные ServiceLoader-провайдеры
+  логируются при прогоне процессора.
 - **Android-only модули поддержаны из коробки:** `com.android.library`/
   `com.android.application` без KMP генерируют фабрики и обёртки в debug —
   раньше обёртки ссылались на фабрики, которые в этом режиме не генерировались.

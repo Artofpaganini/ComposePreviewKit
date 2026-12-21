@@ -41,6 +41,8 @@ private const val KSP_MAIN_CONFIG = "ksp"
 private const val KSP_DEBUG_CONFIG = "kspDebug"
 private const val KSP_DEBUG_TASK = "kspDebugKotlin"
 private const val PROCESSOR_CLASSPATH_SUFFIX = "ProcessorClasspath"
+private const val DEBUG_VARIANT_SEGMENT = "Debug"
+private const val KSP_PLUGIN_CONFIG_PREFIX = "kspPlugin"
 private const val COMPILE_ONLY_CONFIG = "compileOnly"
 
 private const val COMMON_MAIN_SOURCE_SET = "commonMain"
@@ -67,9 +69,11 @@ private const val FACTORY_KV_SEPARATOR = ":"
  * - применяет ksp-плагин;
  * - KMP: вешает процессор на kspCommonMainMetadata, добавляет generated-srcDir в commonMain
  *   и зависимость на previewkit-annotations;
- * - Android (library/application): вешает процессор на kspDebug (выход KSP кладёт в debug
- *   sourceSet сам), аннотации - compileOnly, чтобы они не попали в рантайм; сгенерированные
- *   обёртки требуют androidx compose tooling-preview в debug-классpath потребителя;
+ * - Android (library/application): вешает процессор только в debug-процессорные конфигурации
+ *   (kspDebug и ksp<Variant>DebugKotlinProcessorClasspath), release остаётся без процессора
+ *   (выход KSP кладёт в debug sourceSet сам), аннотации - compileOnly, чтобы они не попали
+ *   в рантайм; сгенерированные обёртки требуют androidx compose tooling-preview в
+ *   debug-классpath потребителя;
  * - вешает гейт wrapper-фазы и пробрасывает конфиг DSL в ksp-аргументы;
  * - регистрирует таск previews для регенерации превью без полного билда.
  */
@@ -190,15 +194,23 @@ class PreviewKitPlugin : Plugin<Project> {
 
     private fun kspConfigurationFilter(kmpApplied: Boolean): (String) -> Boolean =
         when (kmpApplied) {
-            true -> { configName -> configName.startsWith(KSP_CONFIG_PREFIX) && configName != KSP_MAIN_CONFIG }
-            false -> { configName -> configName.startsWith(KSP_CONFIG_PREFIX) }
+            true -> { configName ->
+                configName.startsWith(KSP_CONFIG_PREFIX) &&
+                    configName != KSP_MAIN_CONFIG &&
+                    !configName.startsWith(KSP_PLUGIN_CONFIG_PREFIX)
+            }
+            false -> { configName -> isProcessorConfiguration(configName) }
         }
 
     private fun isProcessorConfiguration(configName: String): Boolean =
         configName == KSP_MAIN_CONFIG ||
             configName == KSP_COMMON_METADATA_CONFIG ||
             configName == KSP_DEBUG_CONFIG ||
-            (configName.startsWith(KSP_CONFIG_PREFIX) && configName.endsWith(PROCESSOR_CLASSPATH_SUFFIX))
+            (
+                configName.startsWith(KSP_CONFIG_PREFIX) &&
+                    configName.endsWith(PROCESSOR_CLASSPATH_SUFFIX) &&
+                    configName.contains(DEBUG_VARIANT_SEGMENT)
+                )
 
     private fun configureKspArguments(target: Project, extension: PreviewToolkitExtension) {
         val gateArgName = extension.gateArgName.getOrElse(DEFAULT_GATE_ARG_NAME)
