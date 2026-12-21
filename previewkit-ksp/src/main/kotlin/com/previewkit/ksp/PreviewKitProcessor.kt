@@ -57,6 +57,12 @@ internal class PreviewKitProcessor(
 
         val words = loadWords()
         val argProviders = loadArgProviders()
+        if (argProviders.isNotEmpty()) {
+            logger.logging(
+                "PreviewKit: SPI PreviewArgProvider(s): " +
+                    argProviders.joinToString(separator = ", ") { provider -> provider::class.java.name },
+            )
+        }
 
         val argumentBuilder = ArgumentBuilder(
             words = words,

@@ -72,7 +72,16 @@ internal class TypeOverrideSource(
     private val canResolveClass: (String) -> Boolean,
 ) {
     private val typeMockProviders: List<TypeMockProvider> =
-        ServiceLoader.load(TypeMockProvider::class.java, TypeMockProvider::class.java.classLoader).toList()
+        ServiceLoader.load(TypeMockProvider::class.java, TypeMockProvider::class.java.classLoader)
+            .toList()
+            .also { providers ->
+                if (providers.isNotEmpty()) {
+                    logger.logging(
+                        "PreviewKit: SPI TypeMockProvider(s): " +
+                            providers.joinToString(separator = ", ") { provider -> provider::class.java.name },
+                    )
+                }
+            }
 
     private val kspArgFactories: Map<String, CodeBlock> = parseKspArgFactories(kspArgs)
 

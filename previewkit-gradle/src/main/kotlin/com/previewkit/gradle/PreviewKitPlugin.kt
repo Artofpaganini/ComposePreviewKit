@@ -1,6 +1,7 @@
 package com.previewkit.gradle
 
 import com.google.devtools.ksp.gradle.KspExtension
+import org.gradle.api.artifacts.Dependency
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -11,6 +12,7 @@ private const val KSP_PLUGIN_ID = "com.google.devtools.ksp"
 private const val KMP_PLUGIN_ID = "org.jetbrains.kotlin.multiplatform"
 private const val ANDROID_LIBRARY_PLUGIN_ID = "com.android.library"
 private const val ANDROID_APPLICATION_PLUGIN_ID = "com.android.application"
+private const val KSP_CONFIG_PREFIX = "ksp"
 
 private const val ARTIFACT_GROUP = "io.github.artofpaganini"
 private const val VERSION_RESOURCE_PATH = "/previewkit-plugin.properties"
@@ -104,6 +106,7 @@ class PreviewKitPlugin : Plugin<Project> {
                 .configureEach { config ->
                     config.dependencies.add(evaluated.dependencies.create(kspCoreCoordinates))
                 }
+            wireMockProviders(evaluated, extension)
             configureKspArguments(evaluated, extension)
         }
     }
@@ -148,6 +151,26 @@ class PreviewKitPlugin : Plugin<Project> {
     private fun wireAndroidDebug(target: Project) {
         target.dependencies.add(COMPILE_ONLY_CONFIG, annotationsCoordinates)
     }
+
+    private fun wireMockProviders(target: Project, extension: PreviewToolkitExtension) {
+        val notations = extension.mockProviders.getOrElse(emptyList())
+        if (notations.isEmpty()) return
+        target.configurations.matching { config -> config.name.startsWith(KSP_CONFIG_PREFIX) }.configureEach { config ->
+            for (notation in notations) {
+                config.dependencies.add(mockProviderDependency(target, notation))
+            }
+        }
+        target.logger.lifecycle(
+            "PreviewKit: mockProviders added to ksp configurations: " + notations.joinToString(separator = ", "),
+        )
+    }
+
+    private fun mockProviderDependency(target: Project, notation: String): Dependency =
+        if (notation.startsWith(":")) {
+            target.dependencies.project(mapOf("path" to notation))
+        } else {
+            target.dependencies.create(notation)
+        }
 
     private fun configureKspArguments(target: Project, extension: PreviewToolkitExtension) {
         val gateArgName = extension.gateArgName.getOrElse(DEFAULT_GATE_ARG_NAME)
