@@ -12,6 +12,7 @@ internal class KspProviderContext(
     override val logger: KSPLogger,
     override val variantExpr: String,
     override val parameterAnnotationFqns: List<String>,
+    override val typeArgumentFqns: List<String>,
     private val processedModelsWithPackage: Map<String, Pair<String, String>>,
 ) : ProviderContext {
 
@@ -21,8 +22,11 @@ internal class KspProviderContext(
     }
 
     internal fun withVariantExpr(expr: String): KspProviderContext =
-        KspProviderContext(logger, expr, parameterAnnotationFqns, processedModelsWithPackage)
+        KspProviderContext(logger, expr, parameterAnnotationFqns, typeArgumentFqns, processedModelsWithPackage)
 
     internal fun withParameterAnnotations(annotationFqns: List<String>): KspProviderContext =
-        KspProviderContext(logger, variantExpr, annotationFqns, processedModelsWithPackage)
+        KspProviderContext(logger, variantExpr, annotationFqns, typeArgumentFqns, processedModelsWithPackage)
+
+    internal fun withTypeArguments(argumentFqns: List<String>): KspProviderContext =
+        KspProviderContext(logger, variantExpr, parameterAnnotationFqns, argumentFqns, processedModelsWithPackage)
 }

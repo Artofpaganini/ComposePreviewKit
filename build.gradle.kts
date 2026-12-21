@@ -9,7 +9,7 @@ plugins {
 
 allprojects {
     group = "io.github.artofpaganini"
-    version = "0.1.3"
+    version = "0.1.4"
 
     apply(plugin = "maven-publish")
 }

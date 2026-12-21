@@ -32,7 +32,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "..."
     id("org.jetbrains.kotlin.plugin.compose") version "..."
     id("org.jetbrains.compose") version "..."
-    id("io.github.artofpaganini.previewkit") version "0.1.3"
+    id("io.github.artofpaganini.previewkit") version "0.1.4"
 }
 
 import com.previewkit.gradle.PreviewToolkitExtension
@@ -109,6 +109,47 @@ Android-ресурс-Int'ы (`@DrawableRes`/`@StringRes`/`@ColorRes`) получ
 Данные детерминированные: `variant: Int` сдвигает все поля (строки — слова из словаря,
 коллекции — 2 различающихся элемента). Обёртки зовут `variant = 0`.
 
+## Кастомные провайдеры: typeArgumentFqns и StateFlow
+
+Движок не знает про `StateFlow` и другие generic-холдеры — но провайдер может добавить их сам.
+Каждый SPI-провайдер получает `ProviderContext.typeArgumentFqns` — FQN type-arguments типа,
+который разрешается прямо сейчас: для `StateFlow<User>` это `["<пакет>.User"]`, у не-generic
+типов список пустой. Свойство имеет тело по умолчанию (`emptyList()`), поэтому провайдеры,
+написанные под 0.1.3, работают без изменений.
+
+Пример — поддержка `StateFlow` внешним `TypeMockProvider`:
+
+```kotlin
+class StateFlowMockProvider : TypeMockProvider {
+    override fun mockCall(typeFqn: String, context: ProviderContext): CodeBlock? {
+        if (typeFqn != "kotlinx.coroutines.flow.StateFlow") return null
+        val elementFqn = context.typeArgumentFqns.firstOrNull() ?: return null
+        val elementFactory = context.factoryFor(elementFqn) ?: return null
+        return CodeBlock.of(
+            "%M { %M(%M(variant = " + context.variantExpr + ")) }",
+            MemberName("androidx.compose.runtime", "remember"),
+            MemberName("kotlinx.coroutines.flow", "MutableStateFlow"),
+            elementFactory,
+        )
+    }
+}
+```
+
+Имена `remember`/`MutableStateFlow` передаются через `%M` (`MemberName`) — KotlinPoet сам добавит
+импорты в сгенерированный файл; сырой текст в шаблоне импортов не даёт.
+
+Регистрация — файл `META-INF/services/com.previewkit.config.TypeMockProvider` с именем класса
+провайдера. Встроенная ветка StateFlow в движок не добавлялась сознательно: мок-значение элемента
+проектного типа знает только проект, поэтому холдер собирается его провайдером. `PreviewArgProvider`
+получает тот же контекст при разрешении каждого параметра.
+
+Важно про область применения: провайдер вызывается и когда холдер — **поле собираемой модели**.
+Фабрика модели — плоская (не-composable) функция: `remember` в ней невалиден, такой код падает с
+`@Composable invocation error` уже без диагностики KSP. Поэтому StateFlow-провайдер надёжен только
+для **параметров композаблов** — обёртки всегда генерируются в composable-контексте. Различение
+контекста на стороне `ProviderContext` (чтобы провайдер сам мог вернуть `null` для полей моделей) —
+отдельное решение по API, сейчас его нет.
+
 ## Режимы
 
 - `previewkit.strict=true` — неподдерживаемый тип параметра становится ошибкой сборки
@@ -121,6 +162,20 @@ Android-ресурс-Int'ы (`@DrawableRes`/`@StringRes`/`@ColorRes`) получ
 - Лямбда с не-Unit возвратом (`() -> X`, в т.ч. suspend и с ресивером) всегда получает
   тело `{ TODO("PreviewKit: собери это руками") }` — пустая лямбда для такого возврата
   не компилируется.
+
+## Изменения 0.1.4
+
+- `ProviderContext.typeArgumentFqns: List<String>` — FQN type-arguments первого уровня типа,
+  который движок разрешает сейчас (для `State<List<Int>>` у провайдера `State` —
+  `["kotlin.collections.List"]`); type-alias разворачивается до реального типа. Тело по умолчанию
+  сохраняет бинарную совместимость с провайдерами 0.1.3. Встроенной ветки
+  StateFlow в движке нет — generic-холдер добавляется внешним провайдером (см. секцию выше).
+- Value class с private/protected конструктором больше не собирается (Unsupported; internal
+  в своём модуле — собирается), симметрично data class с 0.1.3: раньше вместо фабрики
+  печатался код, который не компилировался.
+- Внутренний рефакторинг генератора: контекст вложенности `TypeScope` вместо пучка параметров
+  и таблица типов вместо трёх `when` в разрешении аргументов. Вывод для существующих типов
+  не изменился — сверено диффом сгенерированного кода на регресс-фикстурах.
 
 ## Изменения 0.1.3
 
@@ -158,6 +213,7 @@ warn-логе KSP):
 - обычный class, который нельзя создать конструктором (билдер/фабрика) — превью
   пишется руками;
 - data class с private/protected конструктором (internal в своём модуле — собирается);
+- value class с private/protected конструктором (internal в своём модуле — собирается);
 - тип с неразрешимым/неподдерживаемым полем — скип каскадом: не собирается и модель,
   которая держит это поле в обязательном параметре.
 

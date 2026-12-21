@@ -12,5 +12,6 @@ public interface ProviderContext {
     public val logger: KSPLogger
     public val variantExpr: String
     public val parameterAnnotationFqns: List<String>
+    public val typeArgumentFqns: List<String> get() = emptyList()
     public fun factoryFor(typeFqn: String): MemberName?
 }

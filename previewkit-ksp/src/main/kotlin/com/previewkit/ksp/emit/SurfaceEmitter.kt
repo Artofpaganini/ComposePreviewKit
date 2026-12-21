@@ -430,11 +430,13 @@ internal class SurfaceEmitter(
         return when (
             val result = argumentBuilder.buildArgument(
                 parameter = param,
-                paramIndex = paramIndex,
-                processedModels = processedModels,
-                typeOverrideSource = typeOverrideSource,
-                context = providerContext,
-                inComposableContext = true,
+                scope = TypeScope.root(
+                    processedModels = processedModels,
+                    typeOverrideSource = typeOverrideSource,
+                    context = providerContext,
+                    inComposableContext = true,
+                    paramIndex = paramIndex,
+                ),
             )
         ) {
             is ArgumentBuilder.Result.Success -> result.code
@@ -541,11 +543,13 @@ internal class SurfaceEmitter(
                 else -> {
                     val result = argumentBuilder.buildArgument(
                         parameter = param,
-                        paramIndex = index,
-                        processedModels = processedModels,
-                        typeOverrideSource = typeOverrideSource,
-                        context = providerContext,
-                        inComposableContext = true,
+                        scope = TypeScope.root(
+                            processedModels = processedModels,
+                            typeOverrideSource = typeOverrideSource,
+                            context = providerContext,
+                            inComposableContext = true,
+                            paramIndex = index,
+                        ),
                     )
                     when (result) {
                         is ArgumentBuilder.Result.Success -> {

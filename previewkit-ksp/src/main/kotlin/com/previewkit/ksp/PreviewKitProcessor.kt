@@ -103,6 +103,7 @@ internal class PreviewKitProcessor(
             logger = logger,
             variantExpr = "variant",
             parameterAnnotationFqns = emptyList(),
+            typeArgumentFqns = emptyList(),
             processedModelsWithPackage = processedModels.mapValues { (_, memberName) ->
                 memberName.packageName to memberName.simpleName
             },

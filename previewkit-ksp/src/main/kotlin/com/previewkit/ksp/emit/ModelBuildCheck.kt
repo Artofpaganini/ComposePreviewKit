@@ -89,6 +89,10 @@ internal class ModelBuildCheck(
         factoryNames: Map<String, MemberName>,
     ): String? {
         val primaryCtor = model.declaration.primaryConstructor ?: return "no primary constructor"
+        val ctorVisibility = primaryCtor.getVisibility()
+        if (ctorVisibility != Visibility.PUBLIC && ctorVisibility != Visibility.INTERNAL) {
+            return "constructor is $ctorVisibility"
+        }
         val params = primaryCtor.parameters.toList()
         if (params.size != 1) {
             return "value class has ${params.size} params, expected 1"
@@ -127,10 +131,13 @@ internal class ModelBuildCheck(
             ?: return "unnamed constructor parameter at index $index"
         val argument = argumentBuilder.buildArgument(
             parameter = param,
-            paramIndex = index,
-            processedModels = factoryNames,
-            typeOverrideSource = typeOverrideSource,
-            context = context,
+            scope = TypeScope.root(
+                processedModels = factoryNames,
+                typeOverrideSource = typeOverrideSource,
+                context = context,
+                inComposableContext = false,
+                paramIndex = index,
+            ),
         )
         return when (argument) {
             is ArgumentBuilder.Result.Unsupported -> "parameter '$paramName': ${argument.reason}"
@@ -143,6 +150,7 @@ internal class ModelBuildCheck(
             logger = logger,
             variantExpr = "variant",
             parameterAnnotationFqns = emptyList(),
+            typeArgumentFqns = emptyList(),
             processedModelsWithPackage = factoryNames.mapValues { (_, memberName) ->
                 memberName.packageName to memberName.simpleName
             },

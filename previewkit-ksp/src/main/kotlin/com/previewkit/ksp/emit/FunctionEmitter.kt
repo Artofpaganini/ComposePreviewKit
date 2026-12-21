@@ -1,11 +1,13 @@
 package com.previewkit.ksp.emit
 
+import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSValueParameter
+import com.google.devtools.ksp.symbol.Visibility
 import com.previewkit.ksp.context.KspProviderContext
 import com.previewkit.ksp.resolve.ModelToGenerate
 import com.previewkit.ksp.resolve.TypeOverrideSource
@@ -66,10 +68,13 @@ internal class FunctionEmitter(
             when (
                 val argResult = argumentBuilder.buildArgument(
                     parameter = param,
-                    paramIndex = index,
-                    processedModels = processedModels,
-                    typeOverrideSource = typeOverrideSource,
-                    context = providerContext,
+                    scope = TypeScope.root(
+                        processedModels = processedModels,
+                        typeOverrideSource = typeOverrideSource,
+                        context = providerContext,
+                        inComposableContext = false,
+                        paramIndex = index,
+                    ),
                 )
             ) {
                 is ArgumentBuilder.Result.Unsupported -> {
@@ -193,12 +198,21 @@ internal class FunctionEmitter(
             return
         }
 
+        val ctorVisibility = primaryCtor.getVisibility()
+        if (ctorVisibility != Visibility.PUBLIC && ctorVisibility != Visibility.INTERNAL) {
+            logSkip(model.isAnnotated, simpleName, "constructor is $ctorVisibility")
+            return
+        }
+
         val argResult = argumentBuilder.buildArgument(
             parameter = params[0],
-            paramIndex = 0,
-            processedModels = processedModels,
-            typeOverrideSource = typeOverrideSource,
-            context = providerContext,
+            scope = TypeScope.root(
+                processedModels = processedModels,
+                typeOverrideSource = typeOverrideSource,
+                context = providerContext,
+                inComposableContext = false,
+                paramIndex = 0,
+            ),
         )
 
         when (argResult) {
