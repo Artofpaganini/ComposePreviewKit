@@ -3,6 +3,7 @@ package com.previewkit.idea.util
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.roots.ModuleRootManager
@@ -28,6 +29,13 @@ internal object GradleModuleLocator {
             val allModules = ModuleManager.getInstance(project).modules.toList()
             allModules.filter { module -> matchesSelection(module, files) }
         }
+    }
+
+    fun buildRootFor(project: Project, file: VirtualFile): String? {
+        val modulePath = ModuleUtilCore.findModuleForFile(file, project)
+            ?.let { module -> modulePathOf(module) }
+            ?: return null
+        return buildRootOf(modulePath)
     }
 
     fun selectedBuildRoot(project: Project, files: Array<VirtualFile>): String? {

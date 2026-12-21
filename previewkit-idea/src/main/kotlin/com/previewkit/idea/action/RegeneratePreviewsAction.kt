@@ -12,12 +12,14 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.previewkit.idea.manifest.UnsupportedManifestService
+import com.previewkit.idea.util.GeneratedPreviewChecker
 import com.previewkit.idea.util.GradleModuleLocator
 import com.previewkit.idea.util.GradleRunResult
 import com.previewkit.idea.util.GradleTaskRunner
 import com.previewkit.idea.util.PreviewKitNotifications
 import com.previewkit.idea.util.PreviewRunGuard
 import java.io.File
+import java.nio.file.Path
 
 internal class RegeneratePreviewsAction : AnAction() {
 
@@ -50,10 +52,11 @@ internal class RegeneratePreviewsAction : AnAction() {
             showWarning(project, NO_MODULES_MESSAGE)
             return
         }
+        val expectedPaths = GeneratedPreviewChecker.expectedPaths(project, files)
         for ((buildRootPath, taskNames) in buildTargets) {
             indicator.text = "PreviewKit: running ${taskNames.joinToString(" ")} in ${File(buildRootPath).name}"
             val result = runWithModuleCascade(buildRootPath, taskNames, indicator)
-            notifyCompletion(project, buildRootPath, result)
+            notifyCompletion(project, buildRootPath, expectedPaths[buildRootPath].orEmpty(), result)
             if (result.cancelled) return
         }
         UnsupportedManifestService.getInstance(project).invalidate()
@@ -91,13 +94,28 @@ internal class RegeneratePreviewsAction : AnAction() {
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
-    private fun notifyCompletion(project: Project, buildRootPath: String, result: GradleRunResult) {
+    private fun notifyCompletion(
+        project: Project,
+        buildRootPath: String,
+        expectedPaths: List<Path>,
+        result: GradleRunResult,
+    ) {
         val content = when {
             result.cancelled -> CANCELLED_MESSAGE
-            result.isSuccess -> REGENERATED_MESSAGE.format(File(buildRootPath).name)
+            result.isSuccess -> successMessage(buildRootPath, expectedPaths, result)
             else -> result.failureMessage()
         }
         showBalloon(project, content, result.isSuccess || result.cancelled)
+    }
+
+    private fun successMessage(buildRootPath: String, expectedPaths: List<Path>, result: GradleRunResult): String {
+        val rootName = File(buildRootPath).name
+        val generated = GeneratedPreviewChecker.hasGeneratedFiles(buildRootPath, expectedPaths)
+        return when {
+            !generated -> NOT_GENERATED_MESSAGE
+            result.isUpToDate -> UP_TO_DATE_MESSAGE.format(rootName)
+            else -> REGENERATED_MESSAGE.format(rootName)
+        }
     }
 
     private fun showWarning(project: Project, content: String) {
@@ -125,6 +143,9 @@ internal class RegeneratePreviewsAction : AnAction() {
         const val NO_MODULES_MESSAGE: String =
             "No modules with PreviewKit KSP wiring were detected in the selection."
         const val REGENERATED_MESSAGE: String = "Previews regenerated (root=%s)"
+        const val UP_TO_DATE_MESSAGE: String = "Previews up-to-date (root=%s)"
+        const val NOT_GENERATED_MESSAGE: String =
+            "Preview not generated: no @WithPreview resolved (missing annotation/import?)"
         const val CANCELLED_MESSAGE: String = "Regeneration cancelled."
         const val ALREADY_RUNNING_MESSAGE: String =
             "PreviewKit task is already running. Wait for it to finish."
