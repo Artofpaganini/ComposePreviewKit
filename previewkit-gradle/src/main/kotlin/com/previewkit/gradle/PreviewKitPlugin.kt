@@ -42,6 +42,7 @@ private const val KSP_DEBUG_CONFIG = "kspDebug"
 private const val KSP_DEBUG_TASK = "kspDebugKotlin"
 private const val PROCESSOR_CLASSPATH_SUFFIX = "ProcessorClasspath"
 private const val DEBUG_VARIANT_SEGMENT = "Debug"
+private const val RELEASE_VARIANT_SEGMENT = "Release"
 private const val KSP_PLUGIN_CONFIG_PREFIX = "kspPlugin"
 private const val COMPILE_ONLY_CONFIG = "compileOnly"
 
@@ -206,11 +207,10 @@ class PreviewKitPlugin : Plugin<Project> {
         configName == KSP_MAIN_CONFIG ||
             configName == KSP_COMMON_METADATA_CONFIG ||
             configName == KSP_DEBUG_CONFIG ||
-            (
-                configName.startsWith(KSP_CONFIG_PREFIX) &&
-                    configName.endsWith(PROCESSOR_CLASSPATH_SUFFIX) &&
-                    configName.contains(DEBUG_VARIANT_SEGMENT)
-                )
+            configName.startsWith(KSP_CONFIG_PREFIX) &&
+                configName.endsWith(PROCESSOR_CLASSPATH_SUFFIX) &&
+                configName.contains(DEBUG_VARIANT_SEGMENT) &&
+                !configName.contains(RELEASE_VARIANT_SEGMENT)
 
     private fun configureKspArguments(target: Project, extension: PreviewToolkitExtension) {
         val gateArgName = extension.gateArgName.getOrElse(DEFAULT_GATE_ARG_NAME)
