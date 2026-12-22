@@ -13,6 +13,7 @@ internal data class TypeScope(
     val variantOffset: Int,
     val depth: Int,
     val visited: Set<String>,
+    val coverageProduct: Int,
 ) {
     companion object {
         internal fun root(
@@ -30,6 +31,7 @@ internal data class TypeScope(
             variantOffset = 0,
             depth = 0,
             visited = emptySet(),
+            coverageProduct = 1,
         )
     }
 }

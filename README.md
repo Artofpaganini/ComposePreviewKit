@@ -156,7 +156,9 @@ previewToolkit {
 Провайдеры загружаются через ServiceLoader: файл
 `META-INF/services/com.previewkit.config.TypeMockProvider` (или
 `...PreviewArgProvider`) с FQN класса провайдера. Найденные провайдеры логируются
-в info-логе KSP (`PreviewKit: SPI TypeMockProvider(s): ...`).
+в info-логе KSP (`PreviewKit: SPI TypeMockProvider(s): ...`). Провайдер может
+вызываться дважды на один тип (probe занятости enum-ключа `Map` + прежний цикл
+генерации) — провайдер обязан быть чистой функцией без побочных эффектов.
 
 `typeFactory` — escape hatch без SPI-модуля: точечная фабрика для типа:
 

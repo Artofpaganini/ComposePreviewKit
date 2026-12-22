@@ -21,6 +21,7 @@ import java.util.ServiceLoader
 
 private const val MAX_NESTING_DEPTH = 5
 private const val MAX_ENUM_KEY_MAP_ENTRIES = 64
+private const val MAX_ENUM_KEY_MAP_PAIRS = 512
 private const val STRING_VARIANTS_COUNT = 3
 
 private const val FQN_INT = "kotlin.Int"
@@ -479,10 +480,9 @@ internal class ArgumentBuilder(
         keyType: KSType,
         scope: TypeScope,
     ): Boolean {
-        val entryCount = keyDeclaration.declarations
-            .filterIsInstance<KSClassDeclaration>()
-            .count { entry -> entry.classKind == ClassKind.ENUM_ENTRY }
+        val entryCount = keyDeclaration.enumEntryCount()
         if (entryCount == 0 || entryCount > MAX_ENUM_KEY_MAP_ENTRIES) return false
+        if (scope.coverageProduct * entryCount > MAX_ENUM_KEY_MAP_PAIRS) return false
         return !isKeyClaimedByExtension(keyType = keyType, scope = scope)
     }
 
@@ -504,9 +504,7 @@ internal class ArgumentBuilder(
         creationHeader: CodeBlock,
         scope: TypeScope,
     ): Result {
-        val entryCount = keyDeclaration.declarations
-            .filterIsInstance<KSClassDeclaration>()
-            .count { entry -> entry.classKind == ClassKind.ENUM_ENTRY }
+        val entryCount = keyDeclaration.enumEntryCount()
         val keyClassName = buildClassName(keyDeclaration)
 
         val code = CodeBlock.builder()
@@ -514,7 +512,13 @@ internal class ArgumentBuilder(
         code.indent()
 
         for (entryIndex in 0 until entryCount) {
-            val valueResult = buildFromType(type = valueType, scope = scope.copy(variantOffset = entryIndex))
+            val valueResult = buildFromType(
+                type = valueType,
+                scope = scope.copy(
+                    variantOffset = entryIndex,
+                    coverageProduct = scope.coverageProduct * entryCount,
+                ),
+            )
             val valueCode = when {
                 valueResult is Result.Success -> valueResult.code
                 valueType.isMarkedNullable -> CodeBlock.of("null")
@@ -684,3 +688,8 @@ internal class ArgumentBuilder(
 
 internal fun loadArgProviders(): List<PreviewArgProvider> =
     ServiceLoader.load(PreviewArgProvider::class.java, PreviewArgProvider::class.java.classLoader).toList()
+
+private fun KSClassDeclaration.enumEntryCount(): Int =
+    declarations
+        .filterIsInstance<KSClassDeclaration>()
+        .count { entry -> entry.classKind == ClassKind.ENUM_ENTRY }

@@ -15,6 +15,7 @@ private fun GoldenFactoryScreenPreview() {
     collections = previewGoldenCollectionsModel(variant = variant),
     maps = previewGoldenMapModel(variant = variant),
     extensionMaps = previewGoldenExtensionMapModel(variant = variant),
+    nestedMaps = previewGoldenNestedMapModel(variant = variant),
     stateModel = previewGoldenStateModel(variant = variant),
     results = listOf(
       previewGoldenResult(variant = variant),

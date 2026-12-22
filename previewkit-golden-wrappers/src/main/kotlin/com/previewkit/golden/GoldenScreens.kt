@@ -93,6 +93,14 @@ internal fun GoldenExtensionMapScreen(
 @WithPreview
 @GoldenPhoneSurface
 @Composable
+internal fun GoldenNestedMapScreen(
+    tonesByTone: Map<GoldenOuterTone, Map<GoldenInnerTone, String>>,
+    bigTonesByTone: Map<GoldenBigTone, Map<GoldenBigTone, String>>,
+) = Unit
+
+@WithPreview
+@GoldenPhoneSurface
+@Composable
 internal fun GoldenSecretScreen(
     model: GoldenSecretModel,
     secretValue: GoldenSecretValue,

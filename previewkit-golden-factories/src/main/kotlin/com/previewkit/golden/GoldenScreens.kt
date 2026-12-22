@@ -13,6 +13,7 @@ internal fun GoldenFactoryScreen(
     collections: GoldenCollectionsModel,
     maps: GoldenMapModel,
     extensionMaps: GoldenExtensionMapModel,
+    nestedMaps: GoldenNestedMapModel,
     stateModel: GoldenStateModel,
     results: List<GoldenResult>,
     valueModel: GoldenValueModel,

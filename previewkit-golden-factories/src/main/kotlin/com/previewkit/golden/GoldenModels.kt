@@ -86,6 +86,42 @@ data class GoldenExtensionMapModel(
     val factoryTones: Map<GoldenFactoryTone, String>,
 )
 
+enum class GoldenOuterTone {
+    ASH,
+    BARK,
+    CLAY,
+    DUNE,
+    FERN,
+    GALE,
+    HAZE,
+    IVY,
+}
+
+enum class GoldenInnerTone {
+    JADE,
+    KOHL,
+    LILAC,
+    MOSS,
+    NUDE,
+    OCHRE,
+    PINE,
+    QUARTZ,
+}
+
+enum class GoldenBigTone {
+    TONE_00, TONE_01, TONE_02, TONE_03, TONE_04, TONE_05, TONE_06, TONE_07,
+    TONE_08, TONE_09, TONE_10, TONE_11, TONE_12, TONE_13, TONE_14, TONE_15,
+    TONE_16, TONE_17, TONE_18, TONE_19, TONE_20, TONE_21, TONE_22, TONE_23,
+    TONE_24, TONE_25, TONE_26, TONE_27, TONE_28, TONE_29, TONE_30, TONE_31,
+    TONE_32, TONE_33, TONE_34, TONE_35, TONE_36, TONE_37, TONE_38, TONE_39,
+    TONE_40, TONE_41, TONE_42, TONE_43, TONE_44, TONE_45, TONE_46, TONE_47,
+}
+
+data class GoldenNestedMapModel(
+    val tonesByTone: Map<GoldenOuterTone, Map<GoldenInnerTone, String>>,
+    val bigTonesByTone: Map<GoldenBigTone, Map<GoldenBigTone, String>>,
+)
+
 data class GoldenStateModel(
     val title: State<String>,
     val tones: SnapshotStateList<GoldenTone>,
