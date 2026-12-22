@@ -275,7 +275,7 @@ class StateFlowMockProvider : TypeMockProvider {
   собственная сгенерированная фабрика enum занятостью не считается. Ограничения:
   enum без entries — прежний Unsupported (`Map key[0]: enum 'X' has no entries`);
   enum больше 64 entries — прежний цикл (потолок против `MethodTooLargeException`;
-  суммарный бюджет вложенных `Map<A, Map<B, X>>` — отдельная задача). Действует
+  суммарный бюджет вложенных `Map` по цепочке — 512 пар, сверх — прежний цикл). Действует
   для `mapOf`, `mutableStateMapOf` и typealias-ключей.
 
 ## Изменения 0.1.5
