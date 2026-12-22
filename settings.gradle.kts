@@ -2,7 +2,7 @@
 
 rootProject.name = "previewkit"
 
-// Android SDK location: set sdk.dir in local.properties or ANDROID_HOME (CI macOS runners have it preinstalled).
+// Android SDK location: set sdk.dir in local.properties or ANDROID_HOME (CI runners have it preinstalled).
 
 pluginManagement {
     repositories {
