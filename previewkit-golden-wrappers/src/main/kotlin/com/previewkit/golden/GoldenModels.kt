@@ -62,6 +62,14 @@ data class GoldenCollectionsModel(
 )
 
 @PreviewMock
+data class GoldenMapModel(
+    val resultsByTone: Map<GoldenTone, GoldenResult>,
+    val countsByTitle: Map<String, Int>,
+)
+
+enum class GoldenEmptyTone
+
+@PreviewMock
 data class GoldenStateModel(
     val title: State<String>,
     val tones: SnapshotStateList<GoldenTone>,

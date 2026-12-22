@@ -1,4 +1,5 @@
 previewkit-unsupported-v1
 unsupported_parameter	/src/main/kotlin/com/previewkit/golden/GoldenScreens.kt	com.previewkit.golden	GoldenResScreen	paddingId	kotlin.Int	Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)
+unsupported_parameter	/src/main/kotlin/com/previewkit/golden/GoldenScreens.kt	com.previewkit.golden	GoldenEmptyMapScreen	labels	kotlin.collections.Map	enum 'GoldenEmptyTone' has no entries
 unsupported_parameter	/src/main/kotlin/com/previewkit/golden/GoldenScreens.kt	com.previewkit.golden	GoldenSecretScreen	model	com.previewkit.golden.GoldenSecretModel	inline build for com.previewkit.golden.GoldenSecretModel requires public primary constructor, actual: PRIVATE
 unsupported_parameter	/src/main/kotlin/com/previewkit/golden/GoldenScreens.kt	com.previewkit.golden	GoldenSecretScreen	secretValue	com.previewkit.golden.GoldenSecretValue	value class com.previewkit.golden.GoldenSecretValue constructor is PRIVATE

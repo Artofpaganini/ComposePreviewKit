@@ -13,6 +13,7 @@ private fun GoldenFactoryScreenPreview() {
     graphic = previewGoldenGraphicModel(variant = variant),
     enums = previewGoldenEnumModel(variant = variant),
     collections = previewGoldenCollectionsModel(variant = variant),
+    maps = previewGoldenMapModel(variant = variant),
     stateModel = previewGoldenStateModel(variant = variant),
     results = listOf(
       previewGoldenResult(variant = variant),

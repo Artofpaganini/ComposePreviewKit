@@ -11,6 +11,7 @@ internal fun GoldenFactoryScreen(
     graphic: GoldenGraphicModel,
     enums: GoldenEnumModel,
     collections: GoldenCollectionsModel,
+    maps: GoldenMapModel,
     stateModel: GoldenStateModel,
     results: List<GoldenResult>,
     valueModel: GoldenValueModel,
@@ -19,4 +20,10 @@ internal fun GoldenFactoryScreen(
     resIds: GoldenResModel,
     secretValue: GoldenSecretValue,
     secrets: GoldenSecretModel,
+) = Unit
+
+@WithPreview
+@Composable
+internal fun GoldenEmptyMapScreen(
+    labels: Map<GoldenEmptyTone, String>,
 ) = Unit

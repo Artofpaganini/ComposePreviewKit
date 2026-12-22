@@ -8,8 +8,8 @@ import kotlin.sequences.Sequence
 internal fun previewGoldenAliasModel(variant: Int = 0): GoldenAliasModel = GoldenAliasModel(
   title = arrayOf("apple", "brave", "cloud")[variant % 3],
   tones = mapOf(
-    previewGoldenTone(variant = variant) to arrayOf("grace", "heart", "ivory")[variant % 3],
-    previewGoldenTone(variant = (variant + 2)) to arrayOf("magic", "noble", "ocean")[variant % 3],
+    GoldenTone.entries[0] to arrayOf("dream", "eagle", "flame")[variant % 3],
+    GoldenTone.entries[1] to arrayOf("grace", "heart", "ivory")[variant % 3],
   ),
 )
 

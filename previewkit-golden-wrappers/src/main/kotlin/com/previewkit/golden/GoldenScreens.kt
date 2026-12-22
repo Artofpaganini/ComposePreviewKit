@@ -69,6 +69,21 @@ internal fun GoldenCollectionsScreen(
 @WithPreview
 @GoldenPhoneSurface
 @Composable
+internal fun GoldenMapScreen(
+    resultsByTone: Map<GoldenTone, GoldenResult>,
+    countsByTitle: Map<String, Int>,
+) = Unit
+
+@WithPreview
+@GoldenPhoneSurface
+@Composable
+internal fun GoldenEmptyMapScreen(
+    labels: Map<GoldenEmptyTone, String>,
+) = Unit
+
+@WithPreview
+@GoldenPhoneSurface
+@Composable
 internal fun GoldenSecretScreen(
     model: GoldenSecretModel,
     secretValue: GoldenSecretValue,

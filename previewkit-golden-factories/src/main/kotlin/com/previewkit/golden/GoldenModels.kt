@@ -56,6 +56,13 @@ data class GoldenCollectionsModel(
     val tones: Map<GoldenTone, String>,
 )
 
+data class GoldenMapModel(
+    val resultsByTone: Map<GoldenTone, GoldenResult>,
+    val countsByTitle: Map<String, Int>,
+)
+
+enum class GoldenEmptyTone
+
 data class GoldenStateModel(
     val title: State<String>,
     val tones: SnapshotStateList<GoldenTone>,

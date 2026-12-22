@@ -423,6 +423,16 @@ internal class ArgumentBuilder(
         val valueType = typeArguments[1].type?.resolve()
             ?: return Result.Unsupported("Map value type is unresolvable")
 
+        val keyDeclaration = keyType.withoutAlias().declaration as? KSClassDeclaration
+        if (keyDeclaration != null && keyDeclaration.classKind == ClassKind.ENUM_CLASS) {
+            return buildEnumKeyMapEntries(
+                keyDeclaration = keyDeclaration,
+                valueType = valueType,
+                creationHeader = creationHeader,
+                scope = scope,
+            )
+        }
+
         val code = CodeBlock.builder()
         code.add(creationHeader)
         code.indent()
@@ -449,6 +459,46 @@ internal class ArgumentBuilder(
             }
 
             code.add(keyCode)
+            code.add(" to ")
+            code.add(valueCode)
+            code.add(",\n")
+        }
+
+        code.unindent()
+        code.add(")")
+        return Result.Success(code.build())
+    }
+
+    @Suppress("ReturnCount")
+    private fun buildEnumKeyMapEntries(
+        keyDeclaration: KSClassDeclaration,
+        valueType: KSType,
+        creationHeader: CodeBlock,
+        scope: TypeScope,
+    ): Result {
+        val entryCount = keyDeclaration.declarations
+            .filterIsInstance<KSClassDeclaration>()
+            .count { entry -> entry.classKind == ClassKind.ENUM_ENTRY }
+        if (entryCount == 0) {
+            return Result.Unsupported("enum '${keyDeclaration.simpleName.asString()}' has no entries")
+        }
+        val keyClassName = buildClassName(keyDeclaration)
+
+        val code = CodeBlock.builder()
+        code.add(creationHeader)
+        code.indent()
+
+        for (entryIndex in 0 until entryCount) {
+            val valueResult = buildFromType(type = valueType, scope = scope.copy(variantOffset = entryIndex))
+            val valueCode = when {
+                valueResult is Result.Success -> valueResult.code
+                valueType.isMarkedNullable -> CodeBlock.of("null")
+                else -> return Result.Unsupported(
+                    "Map value[$entryIndex]: ${(valueResult as Result.Unsupported).reason}",
+                )
+            }
+
+            code.add("%T.entries[%L]", keyClassName, entryIndex)
             code.add(" to ")
             code.add(valueCode)
             code.add(",\n")

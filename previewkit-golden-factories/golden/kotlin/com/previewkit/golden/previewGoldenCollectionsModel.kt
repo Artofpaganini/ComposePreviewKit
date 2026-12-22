@@ -11,8 +11,8 @@ internal fun previewGoldenCollectionsModel(variant: Int = 0): GoldenCollectionsM
     arrayOf("dream", "eagle", "flame")[variant % 3],
   ),
   tones = mapOf(
-    previewGoldenTone(variant = variant) to arrayOf("grace", "heart", "ivory")[variant % 3],
-    previewGoldenTone(variant = (variant + 2)) to arrayOf("magic", "noble", "ocean")[variant % 3],
+    GoldenTone.entries[0] to arrayOf("dream", "eagle", "flame")[variant % 3],
+    GoldenTone.entries[1] to arrayOf("grace", "heart", "ivory")[variant % 3],
   ),
 )
 
