@@ -32,7 +32,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "..."
     id("org.jetbrains.kotlin.plugin.compose") version "..."
     id("org.jetbrains.compose") version "..."
-    id("io.github.artofpaganini.previewkit") version "0.1.5"
+    id("io.github.artofpaganini.previewkit") version "0.1.6"
 }
 
 import com.previewkit.gradle.PreviewToolkitExtension
