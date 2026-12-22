@@ -12,6 +12,7 @@ internal fun GoldenFactoryScreen(
     enums: GoldenEnumModel,
     collections: GoldenCollectionsModel,
     maps: GoldenMapModel,
+    extensionMaps: GoldenExtensionMapModel,
     stateModel: GoldenStateModel,
     results: List<GoldenResult>,
     valueModel: GoldenValueModel,

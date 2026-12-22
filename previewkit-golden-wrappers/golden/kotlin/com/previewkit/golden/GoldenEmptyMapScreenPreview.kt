@@ -8,8 +8,8 @@ private fun GoldenEmptyMapScreenGoldenPhoneSurfacePreview() {
   val variant = 0
   GoldenBox {
     GoldenEmptyMapScreen(
-      // PreviewKit: enum 'GoldenEmptyTone' has no entries
-      labels = TODO("PreviewKit: собери это руками: enum 'GoldenEmptyTone' has no entries"),
+      // PreviewKit: Map key[0]: enum 'GoldenEmptyTone' has no entries
+      labels = TODO("PreviewKit: собери это руками: Map key[0]: enum 'GoldenEmptyTone' has no entries"),
     )
   }
 }

@@ -63,6 +63,29 @@ data class GoldenMapModel(
 
 enum class GoldenEmptyTone
 
+enum class GoldenMockTone {
+    LIGHT,
+    DARK,
+}
+
+enum class GoldenProvidedTone {
+    SOFT,
+    BRIGHT,
+}
+
+enum class GoldenFactoryTone {
+    DEEP,
+    SHALLOW,
+}
+
+fun goldenFactoryTone(): GoldenFactoryTone = GoldenFactoryTone.DEEP
+
+data class GoldenExtensionMapModel(
+    val mockTones: Map<GoldenMockTone, String>,
+    val providedTones: Map<GoldenProvidedTone, String>,
+    val factoryTones: Map<GoldenFactoryTone, String>,
+)
+
 data class GoldenStateModel(
     val title: State<String>,
     val tones: SnapshotStateList<GoldenTone>,

@@ -20,6 +20,7 @@ import com.squareup.kotlinpoet.MemberName
 import java.util.ServiceLoader
 
 private const val MAX_NESTING_DEPTH = 5
+private const val MAX_ENUM_KEY_MAP_ENTRIES = 64
 private const val STRING_VARIANTS_COUNT = 3
 
 private const val FQN_INT = "kotlin.Int"
@@ -424,7 +425,11 @@ internal class ArgumentBuilder(
             ?: return Result.Unsupported("Map value type is unresolvable")
 
         val keyDeclaration = keyType.withoutAlias().declaration as? KSClassDeclaration
-        if (keyDeclaration != null && keyDeclaration.classKind == ClassKind.ENUM_CLASS) {
+        if (
+            keyDeclaration != null &&
+            keyDeclaration.classKind == ClassKind.ENUM_CLASS &&
+            isEnumKeyFullCoverageEligible(keyDeclaration = keyDeclaration, keyType = keyType, scope = scope)
+        ) {
             return buildEnumKeyMapEntries(
                 keyDeclaration = keyDeclaration,
                 valueType = valueType,
@@ -469,6 +474,29 @@ internal class ArgumentBuilder(
         return Result.Success(code.build())
     }
 
+    private fun isEnumKeyFullCoverageEligible(
+        keyDeclaration: KSClassDeclaration,
+        keyType: KSType,
+        scope: TypeScope,
+    ): Boolean {
+        val entryCount = keyDeclaration.declarations
+            .filterIsInstance<KSClassDeclaration>()
+            .count { entry -> entry.classKind == ClassKind.ENUM_ENTRY }
+        if (entryCount == 0 || entryCount > MAX_ENUM_KEY_MAP_ENTRIES) return false
+        return !isKeyClaimedByExtension(keyType = keyType, scope = scope)
+    }
+
+    private fun isKeyClaimedByExtension(keyType: KSType, scope: TypeScope): Boolean {
+        val keyFqn = declarationFqn(keyType.withoutAlias().declaration)
+            ?: return true
+        val callContext: ProviderContext = scope.context
+            .withVariantExpr(variantExpression(scope.variantOffset))
+            .withTypeArguments(emptyList())
+        val override = scope.typeOverrideSource.buildForType(keyFqn, callContext)
+        return override != null ||
+            argProviders.any { provider -> provider.provide(keyFqn, callContext) != null }
+    }
+
     @Suppress("ReturnCount")
     private fun buildEnumKeyMapEntries(
         keyDeclaration: KSClassDeclaration,
@@ -479,9 +507,6 @@ internal class ArgumentBuilder(
         val entryCount = keyDeclaration.declarations
             .filterIsInstance<KSClassDeclaration>()
             .count { entry -> entry.classKind == ClassKind.ENUM_ENTRY }
-        if (entryCount == 0) {
-            return Result.Unsupported("enum '${keyDeclaration.simpleName.asString()}' has no entries")
-        }
         val keyClassName = buildClassName(keyDeclaration)
 
         val code = CodeBlock.builder()

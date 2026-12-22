@@ -30,7 +30,7 @@ kotlin {
 ksp {
     arg("previewkit.enabled", "true")
     arg("previewkit.generate", "FACTORIES_ONLY")
-    arg("previewMock.factories", "androidx.compose.ui.unit.Dp:com.previewkit.golden.goldenDp")
+    arg("previewMock.factories", "androidx.compose.ui.unit.Dp:com.previewkit.golden.goldenDp,com.previewkit.golden.GoldenFactoryTone:com.previewkit.golden.goldenFactoryTone")
 }
 
 val goldenGeneratedDir = layout.buildDirectory.dir("generated/ksp/main")

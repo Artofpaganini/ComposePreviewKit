@@ -29,7 +29,7 @@ dependencies {
 ksp {
     arg("previewkit.enabled", "true")
     arg("previewkit.generate", "FACTORIES_AND_WRAPPERS")
-    arg("previewMock.factories", "androidx.compose.ui.unit.Dp:com.previewkit.golden.goldenDp")
+    arg("previewMock.factories", "androidx.compose.ui.unit.Dp:com.previewkit.golden.goldenDp,com.previewkit.golden.GoldenFactoryTone:com.previewkit.golden.goldenFactoryTone")
     arg("previewkit.registry", "com.previewkit.golden.GoldenPreviewRegistry")
 }
 

@@ -8,7 +8,7 @@ import androidx.compose.ui.tooling.preview.Preview
 private fun GoldenEmptyMapScreenPreview() {
   val variant = 0
   GoldenEmptyMapScreen(
-    // PreviewKit: enum 'GoldenEmptyTone' has no entries
-    labels = TODO("PreviewKit: собери это руками: enum 'GoldenEmptyTone' has no entries"),
+    // PreviewKit: Map key[0]: enum 'GoldenEmptyTone' has no entries
+    labels = TODO("PreviewKit: собери это руками: Map key[0]: enum 'GoldenEmptyTone' has no entries"),
   )
 }

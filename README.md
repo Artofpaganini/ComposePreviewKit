@@ -107,7 +107,10 @@ configure<PreviewToolkitExtension> {
 сгенерированные фабрики -> SPI `PreviewArgProvider` -> примитивы/коллекции/enum/sealed/value
 class -> inline-сбор data class. Явные фабрики проекта бьют встроенные подстановки:
 с 0.1.5 `typeFactory` для `Color`/`Dp` перекрывает built-in значение (в 0.1.4
-побеждал built-in — behavior change).
+побеждал built-in — behavior change). Enum-ключ `Map` при отсутствии занятости
+явными расширениями (`TypeMockProvider`/`typeFactory`/`PreviewArgProvider`)
+разворачивается в полное покрытие entries — семантика и ограничения в
+«Изменения 0.1.6».
 
 Встроенные подстановки для графиков: `Painter` -> `ColorPainter(Color.Magenta)`,
 `ImageVector` -> видимая фигура через `ImageVector.Builder` (треугольник в
@@ -259,6 +262,19 @@ class StateFlowMockProvider : TypeMockProvider {
   фикстуры он шарит с `previewkit-golden-factories`. Обёртки и манифест
   android-раунда — под эталонами `previewkit-golden-wrappers`
   (FACTORIES_AND_WRAPPERS, Android debug).
+- **`Map` с enum-ключом — полное покрытие entries.** `Map<EnumType, V>` в
+  свободном состоянии разворачивается в `mapOf(EnumType.entries[0] to ...,
+  EnumType.entries[1] to ...)` — по одной записи на каждый entry вместо
+  `collectionSize` случайных записей; значения варьируются по индексу entry.
+  Потребитель с `map.getValue(entry)` перестаёт падать `NoSuchElementException`
+  в превью. Приоритет расширений сохранён: если ключ занят SPI
+  `TypeMockProvider`, `previewMock.factories` (DSL `typeFactory`) или SPI
+  `PreviewArgProvider`, работает прежний цикл `collectionSize`-записей;
+  собственная сгенерированная фабрика enum занятостью не считается. Ограничения:
+  enum без entries — прежний Unsupported (`Map key[0]: enum 'X' has no entries`);
+  enum больше 64 entries — прежний цикл (потолок против `MethodTooLargeException`;
+  суммарный бюджет вложенных `Map<A, Map<B, X>>` — отдельная задача). Действует
+  для `mapOf`, `mutableStateMapOf` и typealias-ключей.
 
 ## Изменения 0.1.5
 
