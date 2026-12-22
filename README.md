@@ -32,7 +32,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "..."
     id("org.jetbrains.kotlin.plugin.compose") version "..."
     id("org.jetbrains.compose") version "..."
-    id("io.github.artofpaganini.previewkit") version "0.1.6"
+    id("io.github.artofpaganini.previewkit") version "0.1.7"
 }
 
 import com.previewkit.gradle.PreviewToolkitExtension
@@ -242,6 +242,17 @@ class StateFlowMockProvider : TypeMockProvider {
    commonMain-раунде KMP без изменений (скаляр `variant + N`).
 4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
    и иконка через `ImageVector.Builder`.
+
+## Изменения 0.1.7
+
+- Библиотечный код не менялся с 0.1.6 — релиз несёт инфраструктурные изменения:
+  CI-воркфлоу (Build, Publish, Release IDE plugin) переведены с macOS-раннеров
+  на ubuntu-latest (hosted macOS-раннеры не выдавали машину и умирали в очереди,
+  actions/runner#4833), добавлен гейт `publish-local-check` — `publishToMavenLocal`
+  на linux с проверкой, что Apple-варианты попали в module-метаданные и klib'ы.
+- Фикс IDEA-плагина: ожидаемые пути сгенерированных превью строятся от каталога
+  Gradle-модуля, а не от content roots (KMP source-set модули имеют
+  content root `src/<sourceSet>`).
 
 ## Изменения 0.1.6
 
