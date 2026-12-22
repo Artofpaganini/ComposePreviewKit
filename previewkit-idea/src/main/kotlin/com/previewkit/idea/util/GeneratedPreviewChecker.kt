@@ -1,9 +1,7 @@
 package com.previewkit.idea.util
 
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
@@ -35,8 +33,8 @@ internal object GeneratedPreviewChecker {
         val pathsByRoot = linkedMapOf<String, MutableList<Path>>()
         for (ktFile in ktFiles) {
             val virtualFile = ktFile.virtualFile ?: continue
-            val buildRootPath = GradleModuleLocator.buildRootFor(project, virtualFile) ?: continue
-            val module = ModuleUtilCore.findModuleForPsiElement(ktFile) ?: continue
+            val modulePath = GradleModuleLocator.modulePathFor(project, virtualFile) ?: continue
+            val buildRootPath = GradleModuleLocator.buildRootOf(modulePath) ?: continue
             val annotationShortNames = WithPreviewMatcher.annotationShortNames(ktFile)
             val packagePath = ktFile.packageFqName.asString().replace('.', '/')
             val functions = PsiTreeUtil.findChildrenOfType(ktFile, KtNamedFunction::class.java)
@@ -44,10 +42,8 @@ internal object GeneratedPreviewChecker {
                 if (!WithPreviewMatcher.isAnnotated(function, annotationShortNames)) continue
                 val functionName = function.name ?: continue
                 val relativePath = relativePathOf(packagePath, functionName)
-                for (contentRoot in ModuleRootManager.getInstance(module).contentRoots) {
-                    val rootPaths = pathsByRoot.getOrPut(buildRootPath) { mutableListOf() }
-                    rootPaths.add(Path.of(contentRoot.path, GENERATED_ROOT, relativePath))
-                }
+                val rootPaths = pathsByRoot.getOrPut(buildRootPath) { mutableListOf() }
+                rootPaths.add(Path.of(modulePath, GENERATED_ROOT, relativePath))
             }
         }
         return pathsByRoot.mapValues { (_, paths) -> paths.distinct() }
@@ -81,6 +77,7 @@ internal object GeneratedPreviewChecker {
 
     private fun refreshGeneratedFiles(expectedPaths: List<Path>) {
         for (expectedPath in expectedPaths) {
+            LocalFileSystem.getInstance().refreshAndFindFileByNioFile(expectedPath.parent)
             LocalFileSystem.getInstance().refreshAndFindFileByNioFile(expectedPath)
         }
     }

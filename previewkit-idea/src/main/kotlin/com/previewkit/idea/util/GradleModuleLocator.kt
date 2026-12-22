@@ -31,11 +31,9 @@ internal object GradleModuleLocator {
         }
     }
 
-    fun buildRootFor(project: Project, file: VirtualFile): String? {
-        val modulePath = ModuleUtilCore.findModuleForFile(file, project)
-            ?.let { module -> modulePathOf(module) }
-            ?: return null
-        return buildRootOf(modulePath)
+    fun modulePathFor(project: Project, file: VirtualFile): String? {
+        val module = ModuleUtilCore.findModuleForFile(file, project) ?: return null
+        return modulePathOf(module)
     }
 
     fun selectedBuildRoot(project: Project, files: Array<VirtualFile>): String? {
@@ -115,7 +113,7 @@ internal object GradleModuleLocator {
         return ModuleRootManager.getInstance(module).contentRoots.firstOrNull()?.path
     }
 
-    private fun buildRootOf(modulePath: String): String? {
+    fun buildRootOf(modulePath: String): String? {
         var directory: File? = File(modulePath)
         while (directory != null) {
             if (containsSettings(directory)) return directory.absolutePath

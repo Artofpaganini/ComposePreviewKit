@@ -3,11 +3,10 @@ package com.previewkit.idea.gutter
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.previewkit.idea.util.GradleModuleLocator
 import com.previewkit.idea.util.PreviewKitNotifications
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import java.io.File
@@ -30,7 +29,7 @@ internal object GeneratedPreviewLocator {
         val application = ApplicationManager.getApplication()
         application.executeOnPooledThread {
             val candidatePaths = ReadAction.compute<List<Path>, RuntimeException> {
-                locateCandidatePaths(function)
+                locateCandidatePaths(function, project)
             }
             val located = candidatePaths
                 .filter { candidate -> candidate.toFile().isFile }
@@ -51,8 +50,9 @@ internal object GeneratedPreviewLocator {
         }
     }
 
-    private fun locateCandidatePaths(function: KtNamedFunction): List<Path> {
-        val module = ModuleUtilCore.findModuleForPsiElement(function) ?: return emptyList()
+    private fun locateCandidatePaths(function: KtNamedFunction, project: Project): List<Path> {
+        val virtualFile = function.containingFile?.virtualFile ?: return emptyList()
+        val modulePath = GradleModuleLocator.modulePathFor(project, virtualFile) ?: return emptyList()
         val functionName = function.name ?: return emptyList()
         val packagePath = function.containingKtFile
             ?.packageFqName
@@ -60,11 +60,8 @@ internal object GeneratedPreviewLocator {
             ?.replace('.', '/')
             ?: return emptyList()
         val relativePath = "$packagePath/$functionName$FILE_SUFFIX"
-        val contentRoots = ModuleRootManager.getInstance(module).contentRoots
-        return contentRoots.flatMap { contentRoot ->
-            GENERATED_ROOTS.map { generatedRoot ->
-                File(contentRoot.path, "$generatedRoot/$relativePath").toPath()
-            }
+        return GENERATED_ROOTS.map { generatedRoot ->
+            File(modulePath, "$generatedRoot/$relativePath").toPath()
         }
     }
 
