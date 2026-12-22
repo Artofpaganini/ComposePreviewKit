@@ -1,0 +1,28 @@
+name: Publish local check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew publishToMavenLocal --no-configuration-cache
+      - name: Check Apple variants are published
+        run: |
+          set -euo pipefail
+          repo="$HOME/.m2/repository/io/github/artofpaganini"
+          module=$(ls "$repo"/previewkit-annotations/*/previewkit-annotations-*.module)
+          jq -e '.variants | any(.attributes["org.jetbrains.kotlin.native.target"] == "ios_arm64") and any(.attributes["org.jetbrains.kotlin.native.target"] == "ios_simulator_arm64")' "$module" > /dev/null
+          ls "$repo"/previewkit-annotations-iosarm64/*/*.klib \
+            "$repo"/previewkit-annotations-iossimulatorarm64/*/*.klib > /dev/null
