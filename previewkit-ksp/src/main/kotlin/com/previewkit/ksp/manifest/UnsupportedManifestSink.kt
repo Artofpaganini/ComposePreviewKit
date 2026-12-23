@@ -24,6 +24,11 @@ private const val ENCODED_TAB = "%09"
 private const val ENCODED_LF = "%0A"
 private const val ENCODED_CR = "%0D"
 
+private const val SOURCE_PATH_MARKER = "/src/"
+private const val RELATIVE_SOURCE_PREFIX = "src/"
+private const val WINDOWS_PATH_SEPARATOR = '\\'
+private const val UNIX_PATH_SEPARATOR = '/'
+
 internal data class UnsupportedManifestRecord(
     val kind: String,
     val sourceFilePath: String,
@@ -48,7 +53,7 @@ internal class UnsupportedManifestSink {
     ) {
         records += UnsupportedManifestRecord(
             kind = KIND_UNSUPPORTED_PARAMETER,
-            sourceFilePath = sourceFilePath,
+            sourceFilePath = toRelativeSourcePath(sourceFilePath),
             packageName = packageName,
             functionName = functionName,
             paramName = paramName,
@@ -65,7 +70,7 @@ internal class UnsupportedManifestSink {
     ) {
         records += UnsupportedManifestRecord(
             kind = KIND_PRIVATE_OR_LOCAL_FUNCTION,
-            sourceFilePath = sourceFilePath,
+            sourceFilePath = toRelativeSourcePath(sourceFilePath),
             packageName = packageName,
             functionName = functionName,
             paramName = "",
@@ -82,7 +87,7 @@ internal class UnsupportedManifestSink {
     ) {
         records += UnsupportedManifestRecord(
             kind = KIND_SKIPPED_FUNCTION,
-            sourceFilePath = sourceFilePath,
+            sourceFilePath = toRelativeSourcePath(sourceFilePath),
             packageName = packageName,
             functionName = functionName,
             paramName = "",
@@ -118,6 +123,13 @@ private fun encodeRecordLine(record: UnsupportedManifestRecord): String {
         record.reason,
     )
     return fields.joinToString(separator = FIELD_SEPARATOR.toString()) { field -> percentEncode(field) }
+}
+
+private fun toRelativeSourcePath(filePath: String): String {
+    val unixPath = filePath.replace(WINDOWS_PATH_SEPARATOR, UNIX_PATH_SEPARATOR)
+    val markerIndex = unixPath.lastIndexOf(SOURCE_PATH_MARKER)
+    if (markerIndex < 0) return unixPath
+    return RELATIVE_SOURCE_PREFIX + unixPath.substring(markerIndex + SOURCE_PATH_MARKER.length)
 }
 
 private fun percentEncode(value: String): String {

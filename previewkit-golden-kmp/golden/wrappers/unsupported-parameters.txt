@@ -1,0 +1,3 @@
+previewkit-unsupported-v1
+unsupported_parameter	src/androidMain/kotlin/com/previewkit/goldenkmp/GoldenKmpResScreens.kt	com.previewkit.goldenkmp	GoldenKmpResScreen	paddingId	kotlin.Int	Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)
+unsupported_parameter	src/androidMain/kotlin/com/previewkit/goldenkmp/GoldenKmpResScreens.kt	com.previewkit.goldenkmp	GoldenKmpResModelScreen	resIds	com.previewkit.goldenkmp.GoldenKmpResModel	unsupported param 'paddingId' in com.previewkit.goldenkmp.GoldenKmpResModel: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)

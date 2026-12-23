@@ -16,9 +16,15 @@ internal fun MyScreen(
 )
 ```
 
-Собрать модуль — всё. В `build/generated/ksp` появятся mock-фабрики моделей
-(`previewMyUiModel(variant)`), `@Preview`-обёртки под все поверхности проекта
-и `MyScreenAllVariantsPreview` со всеми вариантами данных.
+Собрать модуль или запустить `./gradlew :module:generatePreviews` — всё. Результат
+публикуется в `build/previewkit/`: mock-фабрики моделей (`previewMyUiModel(variant)`)
+в `factories/`, `@Preview`-обёртки под все поверхности проекта и
+`MyScreenAllVariantsPreview` со всеми вариантами данных в `wrappers/`.
+
+Что сгенерировано — в отчёте `build/reports/previewkit/generation-{factories,wrappers}.tsv`
+(статусы written/updated/unchanged/removed/skipped по каждому файлу). Сводка в консоли
+честная: слово «generated» печатается только когда файлы реально записаны, иначе
+«no changes» или «nothing to generate» с причиной.
 
 ## Подключение
 
@@ -32,24 +38,45 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "..."
     id("org.jetbrains.kotlin.plugin.compose") version "..."
     id("org.jetbrains.compose") version "..."
-    id("io.github.artofpaganini.previewkit") version "0.1.7"
+    id("io.github.artofpaganini.previewkit") version "0.1.8"
 }
 
 import com.previewkit.gradle.PreviewToolkitExtension
 configure<PreviewToolkitExtension> {
-    enabled.set(true)
-    defaultBox.set("...")                       // опционально
-    kspArg("previewkit.registry", "...")        // реестр multipreview-аннотаций
+    enabled.set(true)                            // гейт генерации, default true
+    gateArgName.set("previewkit.enabled")        // имя gradle-свойства гейта, default "previewkit.enabled"
+    strict.set(false)                            // нерезолвленный реестр = ошибка сборки, default false
+    registry.set("...")                          // FQN реестра multipreview-аннотаций
+    defaultBox.set("...")                        // бокс для аннотаций без boxFqn
+    namePrefix.set("")                           // префикс имён сгенерированных обёрток
+    nameSuffixes.set(emptyList())                // суффиксы имён обёрток
+    collectionSize.set(2)                        // размер list-хелпера, default 2
+    providerVariants.set(3)                      // число вариантов данных, default 3
+    unsupportedStub.set(true)                    // TODO-заглушка вместо пропуска обёртки
+    typeFactory("android.net.Uri", "com.myproject.preview.previewUri")
+    mockProviders(":my-providers")
+    kspArg("previewkit.anything", "...")         // escape hatch: произвольный ksp-арг
 }
 ```
 
+Gradle-свойство бьёт DSL: `-Ppreviewkit.enabled=false` выключает генерацию целиком
+(имя свойства — `gateArgName`), `-Ppreviewkit.enabled.strict=true` включает strict.
+Значение парсится строго: свойство с опечаткой (не `true`/`false`) откатывается к
+DSL-значению, а не молча выключает генерацию.
+
 Требования: compose-runtime и tooling-preview в зависимостях модуля. KMP-модуль
-(с metadata-компиляцией) поддержан из коробки: по умолчанию в metadata/commonMain
-генерируются фабрики и обёртки; явный `previewkit.generate=AUTO` — двухраундная
-схема с фабриками без обёрток в metadata (подробности и ограничения в
-«Изменения 0.1.6»). Android-only модуль (`com.android.library`/
-`com.android.application`) тоже работает без настройки: фабрики и обёртки
-генерируются в debug-варианте.
+(с metadata-компиляцией) поддержан плагином двухраундной схемой без настройки:
+metadata-раунд KSP выпускает фабрики (FACTORIES_ONLY), android-раунд — обёртки
+(WRAPPERS_ONLY); таски `publishPreviewKitFactories`/`publishPreviewKitWrappers`
+публикуют результат в `build/previewkit/{factories,wrappers}`, оттуда его читают
+компиляции. Android-only модуль (`com.android.library`/`com.android.application`)
+работает без настройки: фабрики и обёртки генерируются в debug-варианте, механика
+не менялась. KMP-модуль без android-таргета (jvm/iOS-only) получает только фабрики —
+обёртки выпускает android-раунд, без него `generatePreviews` ограничивается
+`publishPreviewKitFactories`. Android-таргет в KMP подключается плагином
+`com.android.kotlin.multiplatform.library`, применённым до PreviewKit: legacy-стиль
+`androidTarget()` и flavors не поддержаны — плагин падает с понятной ошибкой
+(таска `kspAndroidMain` нет).
 
 ## Свои аннотации поверхностей и бокс проекта
 
@@ -75,9 +102,9 @@ class MyProjectPreviewRegistry {
 
 // 2. Wiring - FQN реестра + бокс по умолчанию для не-surface аннотаций
 configure<PreviewToolkitExtension> {
-    kspArg("previewkit.registry", "com.myproject.ui.preview.MyProjectPreviewRegistry")
-    kspArg("previewkit.defaultBox", "com.myproject.ui.preview.MyPreviewBox")
-    kspArg("previewkit.namePrefix", "My")   // опционально: нейминг генерации
+    registry.set("com.myproject.ui.preview.MyProjectPreviewRegistry")
+    defaultBox.set("com.myproject.ui.preview.MyPreviewBox")
+    namePrefix.set("My")                    // опционально: нейминг генерации
 }
 ```
 
@@ -90,14 +117,15 @@ configure<PreviewToolkitExtension> {
 
 | Действие | Как |
 |---|---|
-| Включить/выключить превью в модуле | `previews { enabled = false }` в build.gradle.kts модуля |
+| Включить/выключить превью в модуле | `previewToolkit { enabled = false }` в build.gradle.kts модуля; gradle-свойство `-Ppreviewkit.enabled=false` бьёт DSL |
 | Другой вариант данных в обёртке | `@WithPreview(variant = 1)` |
 | Особое состояние / свой стейт | рукописное `@Preview` поверх фабрики: `previewMyUiModel().copy(title = "...")` |
 | Все варианты данных рядом | автоматически: `MyScreenAllVariantsPreview` (`@PreviewParameter` по провайдеру) — для экранов с одним обязательным model-параметром |
 | Модель вне графа параметров | `@PreviewMock` на классе; исключить — `@PreviewMockIgnore` |
-| Неподдерживаемый параметр | в обёртке ставится заглушка `param = TODO("PreviewKit: собери это руками: <причина>")` с комментарием-причиной над строкой аргумента; вернуть старый пропуск обёртки — `previewkit.unsupportedStub=false` |
+| Неподдерживаемый параметр | в обёртке ставится заглушка `param = TODO("PreviewKit: собери это руками: <причина>")` с комментарием-причиной над строкой аргумента; вернуть старый пропуск обёртки — `previewToolkit { unsupportedStub.set(false) }` |
+| Отчёт последней генерации | `build/reports/previewkit/generation-{factories,wrappers}.tsv` — статусы written/updated/unchanged/removed/skipped по каждому файлу; пишется последним, служит маркером завершённого коммита |
 | Отчёт покрытия превью | `./gradlew previewCoverageReport`: по модулям — сгенерированные обёртки, unsupported-записи (функция.параметр -> причина) и private/local-цели; файл: `build/reports/previewkit-coverage.txt` |
-| Форс-переген модуля | кнопкой Regenerate Previews в IDE или `./gradlew :module:kspAndroidMain` |
+| Форс-переген модуля | `./gradlew :module:generatePreviews` (оба раунда + публикация; plain-Android — `./gradlew :module:previews`) |
 
 ## Моки по типам
 
@@ -215,16 +243,24 @@ class StateFlowMockProvider : TypeMockProvider {
 
 ## Режимы
 
-- `previewkit.strict=true` — неподдерживаемый тип параметра становится ошибкой сборки
-  вместо заглушки; заглушки в этом режиме не применяются.
+- `previewkit.strict=true` (DSL `strict`) — неподдерживаемый тип параметра становится
+  ошибкой сборки вместо заглушки; заглушки в этом режиме не применяются. Нерезолвленный
+  реестр при strict=true — тоже ошибка сборки (KSP error с FQN и модулем): ничего не
+  публикуется, прежний вывод на диске цел. При strict=false — fallback-обёртки с
+  warning. Свойство `<gateArgName>.strict` (по умолчанию `previewkit.enabled.strict`)
+  бьёт DSL.
 - `previewkit.unsupportedStub` (включён по умолчанию; отключение —
-  `previewkit.unsupportedStub=false`) — обёртка генерируется, а для неподдерживаемого
+  DSL `unsupportedStub.set(false)`) — обёртка генерируется, а для неподдерживаемого
   обязательного параметра ставится заглушка `TODO(...)` вместо пропуска всей обёртки;
   манифест unsupported-записей пишется в обоих режимах. `previewkit.strict=true` старше
   флага: при strict обёртка по-прежнему не генерируется, сборка падает.
 - Лямбда с не-Unit возвратом (`() -> X`, в т.ч. suspend и с ресивером) всегда получает
   тело `{ TODO("PreviewKit: собери это руками") }` — пустая лямбда для такого возврата
   не компилируется.
+- KSP incremental выключается точечно для двух KSP-тасков PreviewKit (процессор
+  агрегирующий — инкрементальность ему не даёт выигрыша, только потерю выходов);
+  другие процессоры и обычные сборки не затрагиваются. Ограничение: модуль, который
+  делит ksp-таск с другим KSP-процессором, теряет incremental и для него.
 
 ## Breaking changes 0.1.5
 
@@ -242,6 +278,53 @@ class StateFlowMockProvider : TypeMockProvider {
    commonMain-раунде KMP без изменений (скаляр `variant + N`).
 4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
    и иконка через `ImageVector.Builder`.
+
+## Изменения 0.1.8
+
+- **Выход генерации переехал: `build/generated/ksp` -> `build/previewkit/{factories,wrappers}`.**
+  Двухраундная схема KMP стала штатной работой плагина: metadata-раунд KSP выпускает
+  фабрики (FACTORIES_ONLY), android-раунд — обёртки (WRAPPERS_ONLY), переключать
+  `previewkit.generate` вручную не нужно. Процессор пишет раунды в resource-канал KSP
+  (объявленный выход таска — кэшируемый), Gradle-таски
+  `publishPreviewKitFactories`/`publishPreviewKitWrappers` публикуют дельту в
+  компилируемые каталоги. Компиляции читают `build/previewkit/`.
+- **Дельта по содержимому, per-file атомарность.** unchanged-файлы не переписываются
+  (mtime цел), removed чистится; каждый файл заменяется атомарно (ATOMIC_MOVE с
+  fallback). Упавший раунд оставляет прежний вывод на диске. Параллельные прогоны
+  защищены FileLock на модуль+раунд.
+- **Отчёт генерации: `build/reports/previewkit/generation-{factories,wrappers}.tsv`**
+  (формат `previewkit-generation-v1`, статусы written/updated/unchanged/removed/skipped;
+  отсортирован, без дат — детерминирован для кэша). Пишется последним и служит маркером
+  завершённого коммита: нет отчёта — коммит не завершён, следующий прогон сходится.
+  Сводка в консоли честная: «generated» печатается только когда written+updated > 0,
+  «changed» при чистке removed, «no changes» без изменений, «nothing to generate» с
+  причиной (`no @WithPreview in module`, `previews disabled by gate`).
+- **Миграция 0.1.7 -> 0.1.8 без ручного clean.** Прежний вывод в `build/generated/ksp`
+  стирается сам при первом исполнении KSP-таска (KSP очищает свой output-каталог перед
+  генерацией), а из build-cache Gradle восстанавливает его по истории исполнений —
+  ручной clean не нужен, Duplicate JVM class не возникает.
+- **KSP incremental выключается точечно** для двух KSP-тасков PreviewKit (процессор
+  агрегирующий, incremental был корнем потери выходов). Ограничение: модуль, который
+  делит ksp-таск с другим процессором, потеряет incremental тоже.
+- **Strict: нерезолвленный реестр — ошибка сборки** при `strict=true` (раньше —
+  молчаливые fallback-обёртки с warning). При `strict=false` fallback-обёртки
+  публикуются, и публикация печатает строку `wrappers: degraded: registry not resolved`.
+- **Unsupported-манифест v1, поле 2** — теперь относительный путь
+  `src/<sourceSet>/kotlin/...` вместо абсолютного (формат 7 полей не менялся).
+- **DSL breaking: `previewToolkit.enabled` теперь default true** (в 0.1.7 — false, и
+  таск `previews` форсировал гейт). Превью строятся по умолчанию; выключай через
+  `enabled = false` или `-P<gateArgName>=false`. DSL расширена до полного набора
+  (registry, strict, namePrefix/nameSuffixes, collectionSize, providerVariants,
+  unsupportedStub — всё из ksp-аргов теперь конфигурируется свойствами); полный набор
+  применяется и в plain-Android модулях. `kspArg` не принимает служебные ключи
+  `previewkit.round` / `previewkit.outputRouting` / `previewkit.generate` — плагин
+  падает с ошибкой вместо молчаливой поломки генерации.
+- **Таск `generatePreviews`** — канонический: оба раунда + публикация. `previews` —
+  deprecated алиас (удалён в 0.2.0): печатает deprecation-строку и больше не форсирует
+  гейт — то же верно для `previews` в plain-Android модулях. No-op прогон печатает
+  агрегированную строку `PreviewKit <module> no changes (N unchanged, M skipped)` —
+  её всегда исполняет таск `previewKitSummary` после `generatePreviews`.
+  `previewCoverageReport` читает новый расклад.
 
 ## Изменения 0.1.7
 
@@ -364,8 +447,10 @@ class StateFlowMockProvider : TypeMockProvider {
 ## Release
 
 Сгенерированное превью недостижимо из production-кода — R8 вырезает его из release,
-ресурсы снимаются shrinker'ом. Манифест unsupported-записей — текстовый файл в
-`build/generated`, в артефакты не пакуется.
+ресурсы снимаются shrinker'ом. Unsupported-манифест (формат v1, 7 полей; поле 2 —
+относительный путь `src/<sourceSet>/kotlin/...`) — текстовый файл, в артефакты не
+пакуется. Отчёт генерации (`build/reports/previewkit/`) и staging-каталоги живут в
+build-каталоге и resource-канале KSP — тоже не в артефактах.
 
 ## Ограничения
 
@@ -387,8 +472,16 @@ warn-логе KSP):
 с таким типом превратится в заглушку и попадёт в манифест.
 
 - рендер превью — только Android (Android Studio); iOS generated-код не видит.
+- сгенерированный код не гарантированно warning-free (например, неиспользуемая
+  локальная `val variant = 0` в обёртке без вариантов): модуль с
+  `allWarningsAsErrors = true` может упасть на предупреждениях генерата — на таких
+  модулях ослабляй правило или подавляй warnings для `build/previewkit/`.
 
 ## IDEA-плагин (Android Studio)
+
+> **Устарел с 0.1.8.** Вывод генерации переехал в `build/previewkit/` — гаттер и
+> инспекции плагина 0.1.6 (пути `build/generated/ksp`) НЕ работают. Удалите плагин
+> из студии; полноценная поддержка вернётся в 0.2.0, секция ниже — описание 0.1.6.
 
 `previewkit-idea` — плагин под Android Studio **2024.3+** (IntelliJ Platform 243-линейка):
 
@@ -432,8 +525,9 @@ warn-логе KSP):
 | `previewkit-annotations` | `@WithPreview`, `@PreviewMock`, `@PreviewMockIgnore`, `@ConsiderForPreviewMock`, `@PreviewSurface`, `@PreviewKitAnnotations` |
 | `previewkit-ksp` | KSP-процессор: сбор моделей, генерация mock-фабрик, `@Preview`-обёрток и манифеста unsupported-записей |
 | `previewkit-config-api` | SPI-контракты: `TypeMockProvider`, `PreviewArgProvider`, `FakerSource` |
-| `previewkit-gradle` | Переносимый плагин `io.github.artofpaganini.previewkit` (DSL `previewToolkit`) + таск `previewCoverageReport` |
+| `previewkit-gradle` | Переносимый плагин `io.github.artofpaganini.previewkit` (DSL `previewToolkit`), двухраундная генерация KMP со staging и публикацией, таски `generatePreviews` / `publishPreviewKitFactories` / `publishPreviewKitWrappers` / `previewCoverageReport` |
 | `previewkit-idea` | IDEA/Android Studio плагин: гаттер, Regenerate Previews, инспекции |
 | `previewkit-golden-factories` / `-factories-only` / `-wrappers` / `-provider` | Golden-харнесс: фикстуры, тестовый SPI-провайдер, эталоны FACTORIES_AND_WRAPPERS-вывода (JVM, Android debug) и FACTORIES_ONLY-вывода (JVM) |
-| `previewkit-sample` | Standalone KMP-песочница (jvm + iOS) |
+| `previewkit-golden-kmp` | Golden-харнесс самого плагина: KMP-модуль (android + iOS), эталоны публикации `build/previewkit/{factories,wrappers}` + tsv-отчётов; nested build (`./gradlew :previewkit-golden-kmp:build`) |
+| `previewkit-sample` | Standalone KMP-песочница (jvm + iOS, без android-таргета: только фабрики, обёрток нет) |
 | `previewkit-sample-android` | Standalone android-only песочница (com.android.library + AndroidX compose, SPI-провайдер через mockProviders) |

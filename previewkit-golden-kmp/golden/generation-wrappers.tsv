@@ -1,0 +1,8 @@
+previewkit-generation-v1
+# round	status	path	reason
+wrappers	unchanged	kotlin/com/previewkit/goldenkmp/GoldenKmpCollectionsScreenPreview.kt	-
+wrappers	unchanged	kotlin/com/previewkit/goldenkmp/GoldenKmpPrimitivesScreenPreview.kt	-
+wrappers	unchanged	kotlin/com/previewkit/goldenkmp/GoldenKmpResModelScreenPreview.kt	-
+wrappers	unchanged	kotlin/com/previewkit/goldenkmp/GoldenKmpResScreenPreview.kt	-
+wrappers	skipped	src/androidMain/kotlin/com/previewkit/goldenkmp/GoldenKmpResScreens.kt	Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)
+wrappers	skipped	src/androidMain/kotlin/com/previewkit/goldenkmp/GoldenKmpResScreens.kt	unsupported param 'paddingId' in com.previewkit.goldenkmp.GoldenKmpResModel: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)

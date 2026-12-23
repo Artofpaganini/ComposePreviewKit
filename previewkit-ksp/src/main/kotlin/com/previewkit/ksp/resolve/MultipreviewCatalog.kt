@@ -16,7 +16,12 @@ internal const val KSP_ARG_REGISTRY = "previewkit.registry"
 internal class MultipreviewCatalog(
     private val logger: KSPLogger,
     private val resolver: Resolver,
+    private val strict: Boolean,
 ) {
+
+    var degraded: Boolean = false
+        private set
+
     internal fun build(registryFqn: String?): List<PreviewAnnotationRef> {
         val (registryDecl, registryAnn) = resolveRegistry(registryFqn) ?: return emptyList()
 
@@ -34,10 +39,19 @@ internal class MultipreviewCatalog(
         return refs
     }
 
+    private fun reportRegistryProblem(message: String) {
+        if (strict) {
+            logger.error(message)
+        } else {
+            degraded = true
+            logger.warn(message)
+        }
+    }
+
     private fun resolveRegistry(registryFqn: String?): Pair<KSClassDeclaration, KSAnnotation>? {
         return when {
             registryFqn.isNullOrBlank() -> {
-                logger.warn("MultipreviewCatalog: ksp-arg '$KSP_ARG_REGISTRY' not set — catalog empty. Create a registry object annotated @PreviewKitAnnotations and pass its FQN.")
+                reportRegistryProblem("MultipreviewCatalog: ksp-arg '$KSP_ARG_REGISTRY' not set — catalog empty. Create a registry object annotated @PreviewKitAnnotations and pass its FQN.")
                 null
             }
             else -> resolveRegistryFrom(registryFqn)
@@ -47,14 +61,14 @@ internal class MultipreviewCatalog(
     private fun resolveRegistryFrom(registryFqn: String): Pair<KSClassDeclaration, KSAnnotation>? {
         val registryDecl = resolver.getClassDeclarationByName(resolver.getKSNameFromString(registryFqn))
         if (registryDecl == null) {
-            logger.warn("MultipreviewCatalog: registry '$registryFqn' not found (getClassDeclarationByName returned null). Check the FQN in ksp-arg '$KSP_ARG_REGISTRY'.")
+            reportRegistryProblem("MultipreviewCatalog: registry '$registryFqn' not found (getClassDeclarationByName returned null). Check the FQN in ksp-arg '$KSP_ARG_REGISTRY'.")
             return null
         }
         val registryAnn = registryDecl.annotations.find { ann ->
             ann.annotationType.resolve().declaration.qualifiedName?.asString() == PREVIEW_KIT_ANNOTATIONS_FQN
         }
         if (registryAnn == null) {
-            logger.warn("MultipreviewCatalog: registry '$registryFqn' has no @PreviewKitAnnotations annotation.")
+            reportRegistryProblem("MultipreviewCatalog: registry '$registryFqn' has no @PreviewKitAnnotations annotation.")
             return null
         }
         return registryDecl to registryAnn

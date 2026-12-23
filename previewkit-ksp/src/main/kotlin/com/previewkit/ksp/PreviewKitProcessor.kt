@@ -32,6 +32,13 @@ private const val KSP_ARG_COLLECTION_SIZE = "previewkit.collectionSize"
 private const val KSP_ARG_PROVIDER_VARIANTS = "previewkit.providerVariants"
 private const val KSP_ARG_STRICT = "previewkit.strict"
 private const val KSP_ARG_UNSUPPORTED_STUB = "previewkit.unsupportedStub"
+private const val KSP_ARG_OUTPUT_ROUTING = "previewkit.outputRouting"
+private const val KSP_ARG_ROUND = "previewkit.round"
+private const val OUTPUT_ROUTING_STAGING = "staging"
+private const val ROUND_FACTORIES = "factories"
+private const val ROUND_WRAPPERS = "wrappers"
+private const val ROUND_FLAG_EMPTY = "empty"
+private const val ROUND_FLAG_DEGRADED = "degraded"
 private const val DEFAULT_COLLECTION_SIZE = 2
 private const val DEFAULT_PROVIDER_VARIANTS = 3
 
@@ -45,7 +52,7 @@ internal class PreviewKitProcessor(
         if (processed) return emptyList()
         processed = true
 
-        val logger = environment.logger
+        val logger = ErrorTrackingLogger(environment.logger)
         val codeGenerator = environment.codeGenerator
         val options = environment.options
 
@@ -84,8 +91,23 @@ internal class PreviewKitProcessor(
             else -> requestedMode
         }
 
+        val stagingEnabled = options[KSP_ARG_OUTPUT_ROUTING] == OUTPUT_ROUTING_STAGING
+        val round = when (options[KSP_ARG_ROUND]) {
+            ROUND_FACTORIES -> ROUND_FACTORIES
+            ROUND_WRAPPERS -> ROUND_WRAPPERS
+            else -> ROUND_FACTORIES
+        }
+        val outputRouter = PreviewKitOutputRouter(
+            delegate = codeGenerator,
+            stagingEnabled = stagingEnabled,
+            round = round,
+        )
+
         val manifestSink = UnsupportedManifestSink()
         val targets = if (gateEnabled) WithPreviewCollector(logger, manifestSink).collect(resolver) else emptyList()
+        if (gateEnabled && targets.isEmpty()) {
+            outputRouter.writeRoundFlag(ROUND_FLAG_EMPTY, logger.hasErrors)
+        }
 
         val collectedModels = ModelCollector(logger).collect(resolver, targets)
         val buildCheck = ModelBuildCheck(
@@ -118,7 +140,7 @@ internal class PreviewKitProcessor(
 
         val emitter = FunctionEmitter(
             logger = logger,
-            codeGenerator = codeGenerator,
+            codeGenerator = outputRouter,
             processedModels = processedModels,
             typeOverrideSource = typeOverrideSource,
             argumentBuilder = argumentBuilder,
@@ -133,12 +155,21 @@ internal class PreviewKitProcessor(
             }
         }
 
-        if (mode == GenerationMode.FACTORIES_ONLY || !gateEnabled) return emptyList()
+        if (mode == GenerationMode.FACTORIES_ONLY || !gateEnabled) {
+            outputRouter.writeRoundMarker(hasErrors = logger.hasErrors)
+            return emptyList()
+        }
 
         val defaultBox = options[KSP_ARG_DEFAULT_BOX_KEY].orEmpty()
 
+        val strict = options[KSP_ARG_STRICT] == "true"
+
         val registryFqn = options[KSP_ARG_REGISTRY]
-        val catalog = MultipreviewCatalog(logger, resolver).build(registryFqn)
+        val catalogSource = MultipreviewCatalog(logger, resolver, strict)
+        val catalog = catalogSource.build(registryFqn)
+        if (!strict && catalogSource.degraded) {
+            outputRouter.writeRoundFlag(ROUND_FLAG_DEGRADED, logger.hasErrors)
+        }
 
         val namePrefix = options[KSP_ARG_NAME_PREFIX_KEY].orEmpty()
         val nameSuffixes = options[KSP_ARG_NAME_SUFFIXES_KEY]
@@ -146,7 +177,7 @@ internal class PreviewKitProcessor(
 
         val surfaceEmitter = SurfaceEmitter(
             logger = logger,
-            codeGenerator = codeGenerator,
+            codeGenerator = outputRouter,
             processedModels = processedModels,
             processedProviders = processedProviders,
             argumentBuilder = argumentBuilder,
@@ -156,7 +187,7 @@ internal class PreviewKitProcessor(
             catalog = catalog,
             namePrefix = namePrefix,
             nameSuffixes = nameSuffixes,
-            strict = options[KSP_ARG_STRICT] == "true",
+            strict = strict,
             unsupportedStub = options[KSP_ARG_UNSUPPORTED_STUB] != "false",
             manifestSink = manifestSink,
         )
@@ -165,7 +196,8 @@ internal class PreviewKitProcessor(
             surfaceEmitter.emit(target)
         }
 
-        manifestSink.writeTo(codeGenerator)
+        manifestSink.writeTo(outputRouter)
+        outputRouter.writeRoundMarker(hasErrors = logger.hasErrors)
 
         return emptyList()
     }

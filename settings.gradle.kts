@@ -41,6 +41,9 @@ include(":previewkit-golden-provider")
 include(":previewkit-golden-factories")
 include(":previewkit-golden-factories-only")
 include(":previewkit-golden-wrappers")
-if (System.getenv("CI") == null || System.getenv("PREVIEWKIT_RELEASE") == "true") {
+includeBuild("previewkit-golden-kmp")
+val ideaExcluded = gradle.parent != null ||
+    (System.getenv("CI") != null && System.getenv("PREVIEWKIT_RELEASE") != "true")
+if (!ideaExcluded) {
     include(":previewkit-idea")
 }

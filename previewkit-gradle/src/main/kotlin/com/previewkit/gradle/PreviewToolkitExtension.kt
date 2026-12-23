@@ -7,9 +7,14 @@ import org.gradle.api.provider.Property
 /**
  * DSL-конфиг плагина PreviewKit. Значения маппятся в ksp-аргументы процессора.
  *
- * - enabled - гейт wrapper-фазы. false -> обёртки не генерятся (release/CI без флага).
+ * - enabled - гейт wrapper-фазы. Градл-свойство <gateArgName> при явном задании побеждает DSL.
  * - gateArgName - имя ksp-арга гейта, если проект хочет своё вместо previewkit.enabled.
+ * - strict - строгий режим процессора; свойство <gateArgName>.strict побеждает DSL.
+ * - registry - FQN @PreviewKitAnnotations-держателя реестра мультипревью.
  * - defaultBox - FQN box-обёртки для маркеров с пустым boxFqn.
+ * - namePrefix / nameSuffixes - префикс и суффиксы имён сгенерированных обёрток.
+ * - collectionSize / providerVariants - размер list-хелпера и число вариантов значений.
+ * - unsupportedStub - эмитить заглушку для неподдерживаемых параметров.
  * - typeFactory / kspArg - escape hatch: проброс типовых фабрик и произвольных ksp-аргов без SPI-модуля.
  * - mockProviders - артефакт(ы) SPI-провайдеров (":module" или "group:artifact:version"),
  *   добавляются во все ksp-конфигурации модуля; classpath провайдера обязан быть в ksp-конфигурации,
@@ -21,7 +26,21 @@ abstract class PreviewToolkitExtension {
 
     abstract val gateArgName: Property<String>
 
+    abstract val strict: Property<Boolean>
+
+    abstract val registry: Property<String>
+
     abstract val defaultBox: Property<String>
+
+    abstract val namePrefix: Property<String>
+
+    abstract val nameSuffixes: ListProperty<String>
+
+    abstract val collectionSize: Property<Int>
+
+    abstract val providerVariants: Property<Int>
+
+    abstract val unsupportedStub: Property<Boolean>
 
     abstract val typeFactories: MapProperty<String, String>
 

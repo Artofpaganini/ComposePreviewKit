@@ -1,19 +1,21 @@
 package com.previewkit.gradle
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
 
-private const val MODULE_KSP_ROOT_SUFFIX = "/build/generated/ksp"
-private const val ROOT_KSP_ROOT = "build/generated/ksp"
-private const val MANIFEST_PATH_SUFFIX = "/previewkit/manifest/unsupported-parameters.txt"
+private const val MODULE_WRAPPERS_ROOT_SUFFIX = "/build/previewkit/wrappers"
+private const val ROOT_WRAPPERS_DIR = "build/previewkit/wrappers"
+private const val PREVIEWKIT_BUILD_DIRECTORY = "previewkit"
+private const val MANIFEST_FILE_NAME = "unsupported-parameters.txt"
 private const val MANIFEST_HEADER = "previewkit-unsupported-v1"
 private const val KIND_UNSUPPORTED_PARAMETER = "unsupported_parameter"
 private const val KIND_PRIVATE_OR_LOCAL_FUNCTION = "private_or_local_function"
 private const val KIND_SKIPPED_FUNCTION = "skipped_function"
 private const val MANIFEST_FIELD_COUNT = 7
-private const val WRAPPERS_DIRECTORY = "android/androidMain/kotlin"
 private const val WRAPPER_FILE_SUFFIX = "Preview.kt"
 private const val REPORT_DIRECTORY = "build/reports"
 private const val REPORT_FILE_NAME = "previewkit-coverage.txt"
@@ -21,6 +23,7 @@ private const val REPORT_TITLE = "PreviewKit preview coverage report"
 private const val LINE_SEPARATOR = '\n'
 private const val FIELD_SEPARATOR = '\t'
 private const val PERCENT_CHAR = '%'
+private const val ZERO_COUNT = 0
 
 internal data class ManifestEntry(
     val kind: String,
@@ -36,7 +39,7 @@ internal data class ModuleCoverage(
     val hasManifest: Boolean,
 )
 
-internal data class ModuleKspRoot(
+internal data class ModuleWrappersRoot(
     val moduleName: String,
     val directory: File,
 )
@@ -44,9 +47,12 @@ internal data class ModuleKspRoot(
 @DisableCachingByDefault(because = "manual diagnostic report, always executed fresh")
 internal abstract class PreviewCoverageReportTask : DefaultTask() {
 
+    @get:Internal
+    abstract val projectRoot: DirectoryProperty
+
     @TaskAction
     internal fun generateReport() {
-        val root = project.rootDir
+        val root = projectRoot.get().asFile
         val modules = collectModuleCoverage(root)
         val lines = buildReportLines(modules)
         val reportFile = writeReportFile(root, lines)
@@ -57,31 +63,27 @@ internal abstract class PreviewCoverageReportTask : DefaultTask() {
     }
 
     private fun collectModuleCoverage(root: File): List<ModuleCoverage> {
-        return collectKspRoots(root)
-            .sortedBy { kspRoot -> kspRoot.moduleName }
-            .map { kspRoot -> collectCoverage(kspRoot) }
+        return collectWrappersRoots(root)
+            .sortedBy { wrappersRoot -> wrappersRoot.moduleName }
+            .map { wrappersRoot -> collectCoverage(wrappersRoot) }
     }
 
-    private fun collectCoverage(kspRoot: ModuleKspRoot): ModuleCoverage {
-        val manifestFiles = kspRoot.directory.walkTopDown()
-            .filter { file -> file.isFile && file.invariantSeparatorsPath.endsWith(MANIFEST_PATH_SUFFIX) }
-            .toList()
-        val entries = manifestFiles
-            .flatMap { file -> parseManifest(file) }
-            .distinct()
+    private fun collectCoverage(wrappersRoot: ModuleWrappersRoot): ModuleCoverage {
+        val manifestFile = File(wrappersRoot.directory, MANIFEST_FILE_NAME)
+        val entries = if (manifestFile.isFile) parseManifest(manifestFile) else emptyList()
         return ModuleCoverage(
-            name = kspRoot.moduleName,
-            wrapperCount = countWrappers(kspRoot.directory),
+            name = wrappersRoot.moduleName,
+            wrapperCount = countWrappers(wrappersRoot.directory),
             entries = entries,
-            hasManifest = manifestFiles.isNotEmpty(),
+            hasManifest = manifestFile.isFile,
         )
     }
 
-    private fun collectKspRoots(root: File): List<ModuleKspRoot> {
+    private fun collectWrappersRoots(root: File): List<ModuleWrappersRoot> {
         return root.walkTopDown()
             .onEnter { directory -> canEnter(directory, root) }
-            .filter { directory -> directory.isDirectory && isModuleKspRoot(directory, root) }
-            .map { directory -> ModuleKspRoot(moduleNameOf(directory, root), directory) }
+            .filter { directory -> directory.isDirectory && isModuleWrappersRoot(directory, root) }
+            .map { directory -> ModuleWrappersRoot(moduleNameOf(directory, root), directory) }
             .toList()
     }
 
@@ -95,25 +97,23 @@ internal abstract class PreviewCoverageReportTask : DefaultTask() {
             else -> relative.substringAfter("/build/", missingDelimiterValue = "")
         }
         return insideBuild.isEmpty() ||
-            insideBuild == "generated" ||
-            insideBuild.startsWith("generated/ksp")
+            insideBuild == PREVIEWKIT_BUILD_DIRECTORY ||
+            insideBuild.startsWith(PREVIEWKIT_BUILD_DIRECTORY + "/")
     }
 
-    private fun isModuleKspRoot(directory: File, root: File): Boolean {
+    private fun isModuleWrappersRoot(directory: File, root: File): Boolean {
         val relative = directory.relativeTo(root).invariantSeparatorsPath
-        return relative == ROOT_KSP_ROOT || relative.endsWith(MODULE_KSP_ROOT_SUFFIX)
+        return relative == ROOT_WRAPPERS_DIR || relative.endsWith(MODULE_WRAPPERS_ROOT_SUFFIX)
     }
 
     private fun moduleNameOf(directory: File, root: File): String {
         val moduleRelative = directory.relativeTo(root).invariantSeparatorsPath
-            .removeSuffix(MODULE_KSP_ROOT_SUFFIX)
-            .removePrefix(ROOT_KSP_ROOT)
+            .removeSuffix(MODULE_WRAPPERS_ROOT_SUFFIX)
+            .removePrefix(ROOT_WRAPPERS_DIR)
         return moduleRelative.ifEmpty { root.name }
     }
 
-    private fun countWrappers(kspDirectory: File): Int {
-        val wrappersDirectory = File(kspDirectory, WRAPPERS_DIRECTORY)
-        if (!wrappersDirectory.isDirectory) return 0
+    private fun countWrappers(wrappersDirectory: File): Int {
         return wrappersDirectory.walkTopDown()
             .count { file -> file.isFile && file.name.endsWith(WRAPPER_FILE_SUFFIX) }
     }
@@ -159,7 +159,7 @@ internal abstract class PreviewCoverageReportTask : DefaultTask() {
 
     private fun buildReportLines(modules: List<ModuleCoverage>): List<String> {
         val totalWrappers = modules.sumOf { module -> module.wrapperCount }
-        val modulesWithPreviews = modules.count { module -> module.hasManifest || module.wrapperCount > 0 }
+        val modulesWithPreviews = modules.count { module -> module.hasManifest || module.wrapperCount > ZERO_COUNT }
         val totalProblems = modules.sumOf { module -> module.entries.size }
         val lines = mutableListOf(
             REPORT_TITLE,

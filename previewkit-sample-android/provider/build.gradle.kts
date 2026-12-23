@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    implementation("io.github.artofpaganini:previewkit-config-api:0.1.5")
+    implementation("io.github.artofpaganini:previewkit-config-api:0.1.8")
     implementation("com.squareup:kotlinpoet:2.4.0")
 }
 

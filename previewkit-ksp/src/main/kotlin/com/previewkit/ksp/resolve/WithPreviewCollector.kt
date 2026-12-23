@@ -71,10 +71,20 @@ internal class WithPreviewCollector(
             annotation.annotationType.resolve().declaration.qualifiedName?.asString() == WITH_PREVIEW_FQN
         } ?: return null
 
+        reportUnsupportedArguments(annotation)
+
         return WithPreviewTarget(
             function = function,
             variant = readVariant(annotation),
         )
+    }
+
+    private fun reportUnsupportedArguments(annotation: KSAnnotation) {
+        for (argument in annotation.arguments) {
+            val argumentName = argument.name?.asString() ?: continue
+            if (argumentName == "variant") continue
+            logger.error("unsupported @WithPreview argument '$argumentName' - upgrade previewkit-ksp")
+        }
     }
 
     private fun recordSkip(

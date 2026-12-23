@@ -1,0 +1,5 @@
+previewkit-generation-v1
+# round	status	path	reason
+factories	unchanged	kotlin/com/previewkit/goldenkmp/previewGoldenKmpCollectionsModel.kt	-
+factories	unchanged	kotlin/com/previewkit/goldenkmp/previewGoldenKmpPrimitivesModel.kt	-
+factories	unchanged	kotlin/com/previewkit/goldenkmp/previewGoldenKmpTone.kt	-
