@@ -428,6 +428,17 @@ class StateFlowMockProvider : TypeMockProvider {
 4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
    и иконка через `ImageVector.Builder`.
 
+## Изменения 0.2.0
+
+- **IDEA-плагин `previewkit-idea` удалён полностью** — модуль, update-канал
+  (`previewkit-updatePlugins.xml`, теперь 404), релизные zip'ы и workflow
+  `release-plugin` ушли из репозитория. Удалите плагин из студии, если ещё стоит:
+  его замена — Gradle-окно (Tasks -> preview -> `generatePreviews`), отчёт покрытия
+  (`previewCoverageReport`) и unsupported-манифест с рецептами регистрации.
+- `settings.gradle.kts` больше не содержит guard исключения `previewkit-idea`
+  для композитных сборок — вложенные билды подключаются без условий.
+- Версия 0.2.0.
+
 ## Изменения 0.1.9
 
 - **Модули без реестра: пустой registry = штатный реестр** - 6 листовых обёрток (MyScreenCompactPortraitPreview...FoldLandscapePreview) + AllVariants при одном обязательном параметре-модели. В 0.1.8: одна голая MyScreenPreview, strict=true = ошибка.
@@ -638,48 +649,6 @@ warn-логе KSP):
   локальная `val variant = 0` в обёртке без вариантов): модуль с
   `allWarningsAsErrors = true` может упасть на предупреждениях генерата — на таких
   модулях ослабляй правило или подавляй warnings для `build/previewkit/`.
-
-## IDEA-плагин (Android Studio)
-
-> **Устарел с 0.1.8.** Вывод генерации переехал в `build/previewkit/` — гаттер и
-> инспекции плагина 0.1.6 (пути `build/generated/ksp`) НЕ работают. Удалите плагин
-> из студии; полноценная поддержка вернётся в 0.2.0, секция ниже — описание 0.1.6.
-
-`previewkit-idea` — плагин под Android Studio **2024.3+** (IntelliJ Platform 243-линейка):
-
-- гаттер-иконка у `@WithPreview`-composable -> переход к сгенерированному
-  `<Name>Preview.kt` (ищется в `build/generated/ksp/android/androidMain/kotlin` и
-  `build/generated/ksp/metadata/commonMain/kotlin` модуля; нет файла — уведомление);
-- правый клик по модулю/папке в Project view или по коду -> **Regenerate Previews**:
-  перегенерирует только выбранный модуль (`./gradlew :module:kspAndroidMain` от корня
-  его билда; plain-Android — каскадом `kspDebugKotlin`, если `kspAndroidMain` в модуле
-  нет); соседние модули не запускаются; по завершении — уведомление (успех; при ошибке —
-  реальный блок "What went wrong" из вывода gradle); повторный клик во время выполнения
-  безопасен (single-flight, "уже выполняется");
-- правый клик (Project view/редактор) -> **Preview Coverage Report** — запускает отчёт
-  покрытия (`previewCoverageReport`) и открывает результат в редакторе;
-- инспекция: неподдерживаемый параметр подсвечивается по манифесту последней генерации,
-  quick-fix **Remove @WithPreview**; `@WithPreview` на private-функции — предупреждение;
-- шорткаты: `Ctrl+Alt+P` — Regenerate Previews, `Ctrl+Alt+Shift+P` — Preview Coverage
-  Report;
-- включённые/standalone-билды (`includeBuild`) поддерживаются: действие запускается от
-  корня своего билда (walk-up до `settings.gradle[.kts]` от каталога модуля);
-- запуск тасков — всегда прямой вызов `./gradlew` от корня билда (на любой
-  поддерживаемой версии студии).
-
-### Установка и обновление
-
-1. **Из диска** (ручной): скачать zip из
-   [Releases](https://github.com/Artofpaganini/ComposePreviewKit/releases)
-   или собрать `./gradlew :previewkit-idea:buildPlugin` -> Install Plugin from Disk.
-2. **Полуавтомат (рекомендуется)**: в AS один раз — Settings -> Plugins -> шестерёнка ->
-   **Manage Plugin Repositories** -> добавить
-   `https://raw.githubusercontent.com/Artofpaganini/ComposePreviewKit/master/previewkit-updatePlugins.xml`
-   -> плагин появляется во вкладке Marketplace и обновляется из студии.
-3. Релиз: тег `plugin-v*` (или кнопка workflow) — CI собирает zip и прикладывает к
-   Release; для update-репозитория перезаписать `releases/previewkit-idea-*.zip` одним
-   коммитом.
-
 ## Состав
 
 | Модуль | Назначение |
@@ -688,7 +657,6 @@ warn-логе KSP):
 | `previewkit-ksp` | KSP-процессор: сбор моделей, генерация mock-фабрик, `@Preview`-обёрток и манифеста unsupported-записей |
 | `previewkit-config-api` | SPI-контракты: `TypeMockProvider`, `PreviewArgProvider`, `FakerSource` |
 | `previewkit-gradle` | Переносимый плагин `io.github.artofpaganini.previewkit` (DSL `previewToolkit`), двухраундная генерация KMP со staging и публикацией, таски `generatePreviews` / `publishPreviewKitFactories` / `publishPreviewKitWrappers` / `previewCoverageReport` |
-| `previewkit-idea` | IDEA/Android Studio плагин: гаттер, Regenerate Previews, инспекции |
 | `previewkit-golden-factories` / `-factories-only` / `-wrappers` / `-provider` | Golden-харнесс: фикстуры, тестовый SPI-провайдер, эталоны FACTORIES_AND_WRAPPERS-вывода (JVM, Android debug) и FACTORIES_ONLY-вывода (JVM) |
 | `previewkit-golden-kmp` | Golden-харнесс самого плагина: KMP-модуль (android + iOS), эталоны публикации `build/previewkit/{factories,wrappers}` + tsv-отчётов; nested build (`./gradlew :previewkit-golden-kmp:build`) |
 | `previewkit-sample` | Standalone KMP-песочница (jvm + iOS, без android-таргета: только фабрики, обёрток нет) |

@@ -3,8 +3,6 @@ build/
 .gradle/
 .kotlin/
 
-# IntelliJ Platform Gradle Plugin artifacts (previewkit-idea runIde/local platform)
-.intellijPlatform/
 
 # Local machine config
 local.properties
@@ -15,3 +13,5 @@ local.properties
 
 # OS
 .DS_Store
+# IntelliJ Platform Gradle Plugin artifacts (local cache)
+.intellijPlatform/
