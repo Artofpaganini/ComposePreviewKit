@@ -14,7 +14,7 @@ private const val DUPLICATE_CLASS_CONSOLE_WORD = "Duplicate"
 private const val REDECLARATION_CONSOLE_WORD = "Redeclaration"
 private const val GATE_INCOMPLETE_MESSAGE = "did not complete"
 private const val MISSING_MARKER_MESSAGE = "processor did not run / round incomplete"
-private const val ANDROID_KSP_TASK_FAILED = "kspAndroidMain FAILED"
+internal const val ANDROID_KSP_TASK_FAILED = "kspAndroidMain FAILED"
 private const val CYCLE_ITERATION_COUNT = 5
 private const val CYCLE_ALTERNATION_MODULUS = 2
 private val CYCLE_PARAM_RENAMES: List<Pair<String, String>> = listOf(
@@ -98,8 +98,24 @@ internal class PreviewKitTestKitTest {
         assertContainsLine(rerunRun.output, MODULE_LOG_PREFIX + "factories: no changes: 2 unchanged")
         assertTreeUnchanged(sandboxRoot, WRAPPERS_PUBLISHED_TREE, wrappersPreviewSnapshot, "wrappers after rerun", PREVIEW_SOURCE_SUFFIXES)
         assertTreeUnchanged(sandboxRoot, FACTORIES_PUBLISHED_TREE, factoriesPreviewSnapshot, "factories after rerun", PREVIEW_SOURCE_SUFFIXES)
-        assertPublishedBytesRestored(sandboxRoot, FACTORIES_REPORT_FILE, factoriesReportSnapshot, "factories report after rerun")
-        assertPublishedBytesRestored(sandboxRoot, WRAPPERS_REPORT_FILE, wrappersReportSnapshot, "wrappers report after rerun")
+        assertGenerationReport(
+            sandboxRoot,
+            FACTORIES_REPORT_FILE,
+            ROUND_FACTORIES,
+            listOf(
+                ReportRow(STATUS_UNCHANGED, ALPHA_FACTORY_KOTLIN_PATH, REASON_NONE),
+                ReportRow(STATUS_UNCHANGED, BETA_FACTORY_KOTLIN_PATH, REASON_NONE),
+            ),
+        )
+        assertGenerationReport(
+            sandboxRoot,
+            WRAPPERS_REPORT_FILE,
+            ROUND_WRAPPERS,
+            listOf(
+                ReportRow(STATUS_UNCHANGED, ALPHA_WRAPPER_KOTLIN_PATH, REASON_NONE),
+                ReportRow(STATUS_UNCHANGED, BETA_WRAPPER_KOTLIN_PATH, REASON_NONE),
+            ),
+        )
 
         val compileRun = runGradleBuild(
             sandboxRoot,

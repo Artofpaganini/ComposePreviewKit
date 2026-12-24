@@ -9,6 +9,7 @@ import com.google.devtools.ksp.symbol.KSValueParameter
 import com.previewkit.ksp.context.KspProviderContext
 import com.previewkit.ksp.manifest.UnsupportedManifestSink
 import com.previewkit.ksp.resolve.PreviewAnnotationRef
+import com.previewkit.ksp.resolve.PreviewTypeRef
 import com.previewkit.ksp.resolve.TypeOverrideSource
 import com.previewkit.ksp.resolve.declarationFqn
 import com.previewkit.ksp.resolve.withoutAlias
@@ -53,7 +54,9 @@ internal class SurfaceEmitter(
     private val unsupportedStub: Boolean = false,
     private val manifestSink: UnsupportedManifestSink,
 ) {
-    internal fun emit(target: WithPreviewTarget) {
+
+    private var defaultBoxWarningShown = false
+    internal fun emit(target: WithPreviewTarget, requestedTypes: List<PreviewTypeRef>) {
         val fnSimpleName = target.function.simpleName.asString()
 
         val optInAnnotation = buildOptInAnnotation(collectOptInMarkers(target))
@@ -67,7 +70,7 @@ internal class SurfaceEmitter(
             return
         }
 
-        emitUnifiedFile(target, optInAnnotation)
+        emitUnifiedFile(target, requestedTypes, optInAnnotation)
     }
 
     /** Zero-config mode: no registry configured - generate a single plain @Preview wrapper. */
@@ -150,6 +153,7 @@ internal class SurfaceEmitter(
 
     private fun emitUnifiedFile(
         target: WithPreviewTarget,
+        requestedTypes: List<PreviewTypeRef>,
         optInAnnotation: AnnotationSpec?,
     ) {
         val fnSimpleName = target.function.simpleName.asString()
@@ -158,10 +162,12 @@ internal class SurfaceEmitter(
 
         val argsCode = buildArgsCode(target = target, wrapperName = fileName) ?: return
 
+        val entries = selectCatalogEntries(catalog = catalog, requestedTypes = requestedTypes)
+
         val fileBuilder = FileSpec.builder(packageName, fileName)
         val usedNames = mutableSetOf<String>()
 
-        for (ref in catalog) {
+        for (ref in entries) {
             val core = buildCoreName(ref.simpleName)
             val functionName = buildUniqueName("$fnSimpleName${core}Preview", usedNames)
             val funSpec = buildAnnotationFunSpec(
@@ -174,8 +180,8 @@ internal class SurfaceEmitter(
             fileBuilder.addFunction(funSpec)
         }
 
-        val surfaces = catalog.filter { ref -> ref.isSurface && ref.boxFqn.isNotEmpty() }
-        if (surfaces.size > 1) {
+        val surfaces = entries.filter { ref -> ref.isSurface && ref.boxFqn.isNotEmpty() }
+        if (requestedTypes.isEmpty() && surfaces.size > 1) {
             val combinedName = buildUniqueName("${fnSimpleName}CombinedPreview", usedNames)
             val combinedSpec = buildCombinedFunSpec(
                 functionName = combinedName,
@@ -204,7 +210,7 @@ internal class SurfaceEmitter(
             extensionName = "kt",
         )
         outputStream.bufferedWriter(Charsets.UTF_8).use { writer -> fileSpec.writeTo(writer) }
-        logger.logging("SurfaceEmitter: generated unified '$fileName' in '$packageName' (${catalog.size} catalog entries, ${surfaces.size} surfaces)")
+        logger.logging("SurfaceEmitter: generated unified '$fileName' in '$packageName' (${entries.size} catalog entries, ${surfaces.size} surfaces)")
     }
 
     private fun buildAnnotationFunSpec(
@@ -219,7 +225,8 @@ internal class SurfaceEmitter(
             ref.isSurface && ref.boxFqn.isNotEmpty() -> buildBodyCode(target, ref.boxFqn, target.variant, argsCode)
             !ref.isSurface && defaultBox.isNotEmpty() -> buildBodyCode(target, defaultBox, target.variant, argsCode)
             else -> {
-                if (!ref.isSurface) {
+                if (!ref.isSurface && !defaultBoxWarningShown) {
+                    defaultBoxWarningShown = true
                     logger.warn("SurfaceEmitter: non-surface '${ref.fqn}' — defaultBox not set, emitting raw (set ksp-arg 'previewkit.defaultBox' to wrap in a box)")
                 }
                 buildRawBodyCode(target, target.variant, argsCode)

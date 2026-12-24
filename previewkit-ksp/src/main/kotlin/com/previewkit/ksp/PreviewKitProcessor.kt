@@ -9,16 +9,20 @@ import com.previewkit.ksp.emit.ArgumentBuilder
 import com.previewkit.ksp.emit.FunctionEmitter
 import com.previewkit.ksp.emit.ModelBuildCheck
 import com.previewkit.ksp.emit.SurfaceEmitter
+import com.previewkit.ksp.emit.collectLeafTypeNames
 import com.previewkit.ksp.emit.loadArgProviders
 import com.previewkit.ksp.emit.toFactoryNames
 import com.previewkit.ksp.faker.loadWords
 import com.previewkit.ksp.manifest.UnsupportedManifestSink
+import com.previewkit.ksp.resolve.BUILT_IN_ANNOTATIONS_FQN
 import com.previewkit.ksp.resolve.KSP_ARG_REGISTRY
 import com.previewkit.ksp.resolve.ModelCollector
 import com.previewkit.ksp.resolve.declarationFqn
 import com.previewkit.ksp.resolve.MultipreviewCatalog
+import com.previewkit.ksp.resolve.PreviewTypeRef
 import com.previewkit.ksp.resolve.TypeOverrideSource
 import com.previewkit.ksp.resolve.WithPreviewCollector
+import com.previewkit.ksp.resolve.WithPreviewTarget
 import com.previewkit.ksp.resolve.buildCompoundSimpleName
 import com.squareup.kotlinpoet.MemberName
 
@@ -41,6 +45,7 @@ private const val ROUND_FLAG_EMPTY = "empty"
 private const val ROUND_FLAG_DEGRADED = "degraded"
 private const val DEFAULT_COLLECTION_SIZE = 2
 private const val DEFAULT_PROVIDER_VARIANTS = 3
+private const val DEFAULT_NAME_PREFIX = "Preview"
 
 internal class PreviewKitProcessor(
     private val environment: SymbolProcessorEnvironment,
@@ -164,14 +169,15 @@ internal class PreviewKitProcessor(
 
         val strict = options[KSP_ARG_STRICT] == "true"
 
-        val registryFqn = options[KSP_ARG_REGISTRY]
+        val registryArg = options[KSP_ARG_REGISTRY]?.takeIf { registryValue -> registryValue.isNotBlank() }
+        val registryFqn = registryArg ?: BUILT_IN_ANNOTATIONS_FQN
         val catalogSource = MultipreviewCatalog(logger, resolver, strict)
         val catalog = catalogSource.build(registryFqn)
         if (!strict && catalogSource.degraded) {
             outputRouter.writeRoundFlag(ROUND_FLAG_DEGRADED, logger.hasErrors)
         }
 
-        val namePrefix = options[KSP_ARG_NAME_PREFIX_KEY].orEmpty()
+        val namePrefix = options[KSP_ARG_NAME_PREFIX_KEY] ?: if (registryArg == null) DEFAULT_NAME_PREFIX else ""
         val nameSuffixes = options[KSP_ARG_NAME_SUFFIXES_KEY]
             ?.split(",")?.map { s -> s.trim() }.orEmpty()
 
@@ -192,14 +198,67 @@ internal class PreviewKitProcessor(
             manifestSink = manifestSink,
         )
 
+        val leafTypeNames = collectLeafTypeNames(catalog)
         for (target in targets) {
-            surfaceEmitter.emit(target)
+            if (target.types.isEmpty() || catalog.isEmpty()) {
+                if (target.types.isNotEmpty()) {
+                    logger.warn(
+                        "type ignored for '${target.function.simpleName.asString()}' - " +
+                            "registry degraded, generating a plain @Preview wrapper",
+                        target.function,
+                    )
+                }
+                surfaceEmitter.emit(target, requestedTypes = emptyList())
+                continue
+            }
+            val supportedTypes = filterKnownTypes(
+                target = target,
+                leafTypeNames = leafTypeNames,
+                strict = strict,
+                logger = logger,
+                manifestSink = manifestSink,
+            )
+            if (supportedTypes.isEmpty()) continue
+            surfaceEmitter.emit(target, supportedTypes)
         }
 
         manifestSink.writeTo(outputRouter)
         outputRouter.writeRoundMarker(hasErrors = logger.hasErrors)
 
         return emptyList()
+    }
+
+    private fun filterKnownTypes(
+        target: WithPreviewTarget,
+        leafTypeNames: Set<String>,
+        strict: Boolean,
+        logger: ErrorTrackingLogger,
+        manifestSink: UnsupportedManifestSink,
+    ): List<PreviewTypeRef> {
+        val supportedTypes = mutableListOf<PreviewTypeRef>()
+        for (type in target.types.distinctBy { candidate -> candidate.name }) {
+            if (type.name in leafTypeNames) {
+                supportedTypes += type
+                continue
+            }
+            val message =
+                "type '${type.name}' has no leaf entry in registry - " +
+                    "add a registry entry annotated @PreviewDevice(${type.name}) with a direct @Preview, " +
+                    "or list a built-in Preview<Device><Orientation>"
+            if (strict) {
+                logger.error(message, target.function)
+            } else {
+                logger.warn(message, target.function)
+                manifestSink.recordUnsupportedPreviewType(
+                    sourceFilePath = target.function.containingFile?.filePath.orEmpty(),
+                    packageName = target.function.packageName.asString(),
+                    functionName = target.function.simpleName.asString(),
+                    typeName = type.name,
+                    reason = message,
+                )
+            }
+        }
+        return supportedTypes
     }
 
     private fun isAndroidCompilation(resolver: Resolver): Boolean =

@@ -15,6 +15,7 @@ private const val MANIFEST_HEADER = "previewkit-unsupported-v1"
 private const val KIND_UNSUPPORTED_PARAMETER = "unsupported_parameter"
 private const val KIND_PRIVATE_OR_LOCAL_FUNCTION = "private_or_local_function"
 private const val KIND_SKIPPED_FUNCTION = "skipped_function"
+private const val KIND_UNSUPPORTED_PREVIEW_TYPE = "unsupported_preview_type"
 private const val MANIFEST_FIELD_COUNT = 7
 private const val WRAPPER_FILE_SUFFIX = "Preview.kt"
 private const val REPORT_DIRECTORY = "build/reports"
@@ -184,6 +185,7 @@ internal abstract class PreviewCoverageReportTask : DefaultTask() {
         val unsupported = module.entries.filter { entry -> entry.kind == KIND_UNSUPPORTED_PARAMETER }
         val privateLocal = module.entries.filter { entry -> entry.kind == KIND_PRIVATE_OR_LOCAL_FUNCTION }
         val skipped = module.entries.filter { entry -> entry.kind == KIND_SKIPPED_FUNCTION }
+        val unsupportedTypes = module.entries.filter { entry -> entry.kind == KIND_UNSUPPORTED_PREVIEW_TYPE }
         lines += "  unsupported parameters (${unsupported.size}):"
         for (entry in unsupported) {
             lines += "    ${formatParameterTarget(entry)} -> ${entry.reason}"
@@ -194,6 +196,10 @@ internal abstract class PreviewCoverageReportTask : DefaultTask() {
         }
         lines += "  skipped functions (${skipped.size}):"
         for (entry in skipped) {
+            lines += "    ${entry.functionName} -> ${entry.reason}"
+        }
+        lines += "  unsupported preview types (${unsupportedTypes.size}):"
+        for (entry in unsupportedTypes) {
             lines += "    ${entry.functionName} -> ${entry.reason}"
         }
     }

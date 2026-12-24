@@ -12,8 +12,8 @@ private fun GoldenResScreenGoldenPhoneSurfacePreview() {
       iconId = R.drawable.ic_delete,
       labelId = R.string.ok,
       tintId = R.color.holo_blue_bright,
-      // PreviewKit: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)
-      paddingId = TODO("PreviewKit: собери это руками: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes)"),
+      // PreviewKit: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes). Register a mock: previewToolkit { typeFactory("<fqn>", "<functionFqn>") } or TypeMockProvider (META-INF/services/com.previewkit.config.TypeMockProvider)
+      paddingId = TODO("PreviewKit: собери это руками: Int with resource annotation 'androidx.annotation.DimenRes' is unsupported (supported: @DrawableRes, @StringRes, @ColorRes). Register a mock: previewToolkit { typeFactory(\"<fqn>\", \"<functionFqn>\") } or TypeMockProvider (META-INF/services/com.previewkit.config.TypeMockProvider)"),
     )
   }
 }

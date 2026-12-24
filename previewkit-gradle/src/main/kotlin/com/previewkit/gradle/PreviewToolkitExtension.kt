@@ -10,9 +10,14 @@ import org.gradle.api.provider.Property
  * - enabled - гейт wrapper-фазы. Градл-свойство <gateArgName> при явном задании побеждает DSL.
  * - gateArgName - имя ksp-арга гейта, если проект хочет своё вместо previewkit.enabled.
  * - strict - строгий режим процессора; свойство <gateArgName>.strict побеждает DSL.
- * - registry - FQN @PreviewKitAnnotations-держателя реестра мультипревью.
+ *   Неизвестное значение type: strict=true - ошибка сборки, strict=false - warning и запись
+ *   в unsupported-манифест.
+ * - registry - FQN @PreviewKitAnnotations-держателя реестра мультипревью; пусто/не задан =
+ *   штатный реестр PreviewKit (6 форм-факторов), заданный реестр заменяет штатный целиком.
  * - defaultBox - FQN box-обёртки для маркеров с пустым boxFqn.
- * - namePrefix / nameSuffixes - префикс и суффиксы имён сгенерированных обёрток.
+ * - namePrefix / nameSuffixes - префикс и суффиксы имён сгенерированных обёрток; namePrefix
+ *   по умолчанию Preview в штатном режиме (registry не задан) и пустой при заданном реестре,
+ *   явное значение побеждает дефолт.
  * - collectionSize / providerVariants - размер list-хелпера и число вариантов значений.
  * - unsupportedStub - эмитить заглушку для неподдерживаемых параметров.
  * - typeFactory / kspArg - escape hatch: проброс типовых фабрик и произвольных ksp-аргов без SPI-модуля.

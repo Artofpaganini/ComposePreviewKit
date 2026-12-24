@@ -53,6 +53,10 @@ private val ANDROID_R_DRAWABLE_CODE = CodeBlock.of("%T.drawable.ic_delete", ANDR
 private val ANDROID_R_STRING_CODE = CodeBlock.of("%T.string.ok", ANDROID_R_CLASS)
 private val ANDROID_R_COLOR_CODE = CodeBlock.of("%T.color.holo_blue_bright", ANDROID_R_CLASS)
 
+internal const val MOCK_REGISTRATION_RECIPE =
+    "Register a mock: previewToolkit { typeFactory(\"<fqn>\", \"<functionFqn>\") } " +
+        "or TypeMockProvider (META-INF/services/com.previewkit.config.TypeMockProvider)"
+
 /**
  * Источник override-значений для конкретных типов при построении аргументов.
  *
@@ -101,7 +105,7 @@ internal class TypeOverrideSource(
             .firstOrNull { annotationFqn -> isUnrecognizedResAnnotation(annotationFqn) }
             ?.let { annotationFqn ->
                 "Int with resource annotation '$annotationFqn' is unsupported " +
-                    "(supported: @DrawableRes, @StringRes, @ColorRes)"
+                    "(supported: @DrawableRes, @StringRes, @ColorRes). " + MOCK_REGISTRATION_RECIPE
             }
 
     private fun buildBuiltInCompose(fqn: String, context: ProviderContext): CodeBlock? = when (fqn) {

@@ -8,4 +8,5 @@ package com.previewkit.annotation
 @Target(AnnotationTarget.FUNCTION)
 public annotation class WithPreview(
     val variant: Int = 0,
+    vararg val type: PreviewType,
 )

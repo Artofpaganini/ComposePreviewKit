@@ -21,6 +21,12 @@ internal fun MyScreen(
 в `factories/`, `@Preview`-обёртки под все поверхности проекта и
 `MyScreenAllVariantsPreview` со всеми вариантами данных в `wrappers/`.
 
+Реестр поверхностей настраивать не нужно: без `previewToolkit.registry` обёртки строятся
+по штатному реестру PreviewKit из коробки — 6 форм-факторов
+(`MyScreenCompactPortraitPreview` ... `MyScreenFoldLandscapePreview`) + `MyScreenAllVariantsPreview`.
+Свои поверхности — «Свои аннотации поверхностей и бокс проекта»; выбор подмножества поверхностей
+одной аннотацией — «Выбор поверхностей (type)».
+
 Что сгенерировано — в отчёте `build/reports/previewkit/generation-{factories,wrappers}.tsv`
 (статусы written/updated/unchanged/removed/skipped по каждому файлу). Сводка в консоли
 честная: слово «generated» печатается только когда файлы реально записаны, иначе
@@ -38,7 +44,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "..."
     id("org.jetbrains.kotlin.plugin.compose") version "..."
     id("org.jetbrains.compose") version "..."
-    id("io.github.artofpaganini.previewkit") version "0.1.8"
+    id("io.github.artofpaganini.previewkit") version "0.1.9"
 }
 
 import com.previewkit.gradle.PreviewToolkitExtension
@@ -113,6 +119,78 @@ configure<PreviewToolkitExtension> {
 `defaultBox`) + CombinedPreview. Хочешь другой скелет — правишь бокс, код
 генерации не меняется.
 
+## Выбор поверхностей (type)
+
+Одна `@WithPreview` может ограничить набор генерируемых поверхностей списком типов —
+параметр `type` принимает значения enum `PreviewType`:
+
+```kotlin
+@WithPreview(type = [PreviewType.COMPACT_LANDSCAPE, PreviewType.TABLET_LANDSCAPE, PreviewType.FOLD_LANDSCAPE])
+@Composable
+internal fun MyScreen(
+    modifier: Modifier = Modifier,
+    uiState: MyUiModel,
+)
+```
+
+Значения enum `com.previewkit.annotation.PreviewType`: `COMPACT_PORTRAIT`, `COMPACT_LANDSCAPE`,
+`TABLET_PORTRAIT`, `TABLET_LANDSCAPE`, `FOLD_PORTRAIT`, `FOLD_LANDSCAPE`.
+
+Семантика:
+
+- `type` пуст (не задан) — полный каталог, как раньше: все аннотации реестра + CombinedPreview.
+- `type` непуст — по одной preview-функции на каждую листовую аннотацию выбранных типов, в порядке
+  реестра; повторы схлопываются. Составные записи реестра, сурфейсы и CombinedPreview не эмитятся:
+  на выбор `[COMPACT_LANDSCAPE, TABLET_LANDSCAPE, FOLD_LANDSCAPE]` — ровно три функции
+  `MyScreenCompactLandscapePreview`, `MyScreenTabletLandscapePreview`, `MyScreenFoldLandscapePreview`.
+- `MyScreenAllVariantsPreview` генерируется по прежнему условию — один обязательный параметр-модель —
+  и от `type` не зависит; фабрики моделей не меняются.
+
+Лист — аннотация реестра, помеченная `@PreviewDevice(<PreviewType>)` и несущая прямой `@Preview`
+(так устроены штатные аннотации из коробки). Маркер без `@Preview` — ошибка конфигурации при
+strict=true; при strict=false — warning, запись выбрасывается, каталог деградирует.
+
+Не путать: `type` в `@WithPreview` выбирает форм-факторы обёрток (листы реестра), а `typeFactory`
+из `previewToolkit` — это мок для типа параметра композабла; они никак не связаны.
+
+### Штатный реестр из коробки
+
+Без `previewToolkit.registry` (пусто/не задан) модуль получает штатный реестр PreviewKit: шесть
+листовых аннотаций `com.previewkit.annotation` — `PreviewCompactPortrait` ... `PreviewFoldLandscape`
+(+ AllVariants при одном обязательном параметре-модели; CombinedPreview нет — вместо него листы).
+`defaultBox` применяется и к штатным листам; `namePrefix` в штатном режиме по умолчанию `Preview`,
+поэтому обёртки называются `MyScreenCompactPortraitPreview` ... `MyScreenFoldLandscapePreview`;
+явный `previewToolkit.namePrefix` побеждает. В 0.1.8 модуль без реестра получал одну голую
+`MyScreenPreview` — см. «Изменения 0.1.9».
+
+Заданный реестр заменяет штатный целиком — проектные поверхности работают как раньше. Штатные
+листы публичные: их можно перечислить в своём реестре рядом со своими поверхностями, замена
+целиком не нужна:
+
+```kotlin
+@PreviewKitAnnotations(
+    PreviewCompactPortrait::class,      // штатный лист
+    PreviewFoldLandscape::class,        // штатный лист
+    PreviewMyPanel::class,              // своя поверхность
+)
+class MyProjectPreviewRegistry
+```
+
+Вернуть для экрана одно превью — свой реестр с одной записью либо `type = [PreviewType.COMPACT_PORTRAIT]`.
+
+### Ошибки значений type
+
+Тип без листовой записи в реестре (в проектном реестре — когда на листах нет маркеров
+`@PreviewDevice`):
+
+- `previewkit.strict=true` — ошибка KSP с символом функции («type 'X' has no leaf entry in
+  registry» с подсказкой, какой лист дописать); ничего не публикуется, прежний вывод на диске цел;
+- `previewkit.strict=false` — warning, тип пропускается, в unsupported-манифест пишется запись
+  `unsupported_preview_type` (видна в `previewCoverageReport`).
+
+Если каталог уже degraded (реестр не разрешился), `type` игнорируется с warning, а функция
+получает fallback-обёртку (одна голая `@Preview`) — как в 0.1.8.
+
 ## Управление
 
 | Действие | Как |
@@ -124,7 +202,7 @@ configure<PreviewToolkitExtension> {
 | Модель вне графа параметров | `@PreviewMock` на классе; исключить — `@PreviewMockIgnore` |
 | Неподдерживаемый параметр | в обёртке ставится заглушка `param = TODO("PreviewKit: собери это руками: <причина>")` с комментарием-причиной над строкой аргумента; вернуть старый пропуск обёртки — `previewToolkit { unsupportedStub.set(false) }` |
 | Отчёт последней генерации | `build/reports/previewkit/generation-{factories,wrappers}.tsv` — статусы written/updated/unchanged/removed/skipped по каждому файлу; пишется последним, служит маркером завершённого коммита |
-| Отчёт покрытия превью | `./gradlew previewCoverageReport`: по модулям — сгенерированные обёртки, unsupported-записи (функция.параметр -> причина) и private/local-цели; файл: `build/reports/previewkit-coverage.txt` |
+| Отчёт покрытия превью | `./gradlew previewCoverageReport`: по модулям — сгенерированные обёртки, unsupported-записи (функция.параметр -> причина), private/local-цели и неподдерживаемые значения type (функция -> причина); файл: `build/reports/previewkit-coverage.txt` |
 | Форс-переген модуля | `./gradlew :module:generatePreviews` (оба раунда + публикация; plain-Android — `./gradlew :module:previews`) |
 
 ## Моки по типам
@@ -148,10 +226,11 @@ viewport 24). Int с `@DrawableRes`/`@StringRes`/`@ColorRes` получает п
 разрешается, guard проваливает цепочку дальше и тот же параметр остаётся скаляром
 `variant + N` — слепой `android.R.*` в commonMain не пишется. Int с нераспознанной
 `androidx.annotation.*Res`-аннотацией (`@DimenRes`, `@LayoutRes`, ...) — Unsupported
-с причиной в android- и JVM-раундах. В commonMain-раунде KMP аннотации
-`androidx.annotation.*Res` процессору не видны (KSP отдаёт их как error-типы):
-параметр остаётся скаляром `variant + N`, фабрика модели генерируется, поведение
-не меняется. В android- и JVM-раундах модель с таким параметром не получает фабрику
+с причиной в android- и JVM-раундах. В commonMain-раунде KMP эти аннотации видны
+процессору только если `androidx.annotation` резолвится в commonMain (по умолчанию не
+резолвится — KSP отдаёт error-типы): без резолва параметр остаётся скаляром
+`variant + N`, фабрика модели генерируется, поведение не меняется; если резолвится —
+Unsupported с рецептом, как в android-мире. В android- и JVM-раундах модель с таким параметром не получает фабрику
 (warn в авто-скане; `@PreviewMock` на такой модели — KSP error), обязательный
 параметр обёртки получает TODO-заглушку, а при `previewkit.strict=true` — ошибка
 сборки. Встроенные `Painter`/`ImageVector`/resId
@@ -160,8 +239,78 @@ viewport 24). Int с `@DrawableRes`/`@StringRes`/`@ColorRes` получает п
 Свой тип (например `android.net.Uri`): реализуй `TypeMockProvider`, зарегистрируй в
 `META-INF/services` — модуль берёт мок из твоего провайдера.
 
+Тип, который не собрала ни одна ветка выше, попадает в Unsupported — причина в манифесте и
+warn-логе содержит рецепт регистрации своего мока (`TypeMockProvider` или `typeFactory`).
+Какие типы где собираются в каком мире компиляции — таблица и рецепты в
+«Матрица типов по мирам».
+
 Данные детерминированные: `variant: Int` сдвигает все поля (строки — слова из словаря,
 коллекции — 2 различающихся элемента). Обёртки зовут `variant = 0`.
+
+## Матрица типов по мирам
+
+Колонки — три мира компиляций: commonMain-раунд KMP (метаданные, из него выходят фабрики
+моделей), android-раунд KMP (обёртки), Android-only модуль (debug-вариант):
+
+| Тип параметра | KMP commonMain (фабрики) | KMP android (обёртки) | Android-only |
+|---|---|---|---|
+| Примитивы, String, коллекции, `State*`/`SnapshotState*` | built-in | built-in | built-in |
+| enum / sealed / value class / object / inline data class | built-in | built-in | built-in |
+| Модель (`@PreviewMock` или из графа параметров) | сгенерированная фабрика | та же фабрика | та же фабрика |
+| `Color`, `Dp`, `TextUnit`, `Shape`, `Brush`, `ImageVector` | built-in | built-in | built-in |
+| `Painter` | built-in, если `ColorPainter` резолвится | то же | то же |
+| `Int` + `@DrawableRes`/`@StringRes`/`@ColorRes` | скаляр `variant + N` (`android.R` недоступен) | built-in `android.R.*` | built-in `android.R.*` |
+| `Int` + другие `androidx.annotation.*Res` | Unsupported + рецепт регистрации, если `androidx.annotation` резолвится в commonMain; иначе скаляр `variant + N` (аннотация процессору не видна) | Unsupported + рецепт регистрации | Unsupported + рецепт регистрации |
+| CMP `DrawableResource` / `StringResource` | `typeFactory` (фабрика обязана жить в commonMain) или SPI | тот же override | `typeFactory` или SPI |
+| Android-типы (`android.net.Uri`, ...) | - | `typeFactory` или SPI | `typeFactory` или SPI |
+
+SPI-провайдеры (`TypeMockProvider`) стоят в цепочке выше всех override'ов — их мок действует
+в любом мире, где classpath провайдера подключён к ksp-конфигурации.
+
+### Заглушки CMP-ресурсов (KMP с compose.resources)
+
+`DrawableResource`/`StringResource` — не built-in: без регистрации параметр остаётся
+Unsupported с заглушкой TODO. Рецепт — stub-фабрика, возвращающая настоящий ресурс модуля:
+руками конструктор не собрать, он помечен `@InternalResourceApi` во всех актуальных версиях CMP.
+
+```kotlin
+// commonMain модуля: ресурс проекта (src/commonMain/composeResources/) + stub-фабрики
+package com.myproject.preview
+
+internal fun previewPlaceholderDrawable(): DrawableResource = Res.drawable.preview_placeholder
+internal fun previewPlaceholderText(): StringResource = Res.string.preview_placeholder
+
+// build.gradle.kts модуля
+previewToolkit {
+    typeFactory("org.jetbrains.compose.resources.DrawableResource", "com.myproject.preview.previewPlaceholderDrawable")
+    typeFactory("org.jetbrains.compose.resources.StringResource", "com.myproject.preview.previewPlaceholderText")
+}
+```
+
+Фабрика обязана жить в commonMain: фабрики моделей собирает metadata-раунд, фабрика из
+androidMain в commonMain не скомпилируется.
+
+### Своя картинка вместо android.R-плейсхолдера (Android-only)
+
+`@DrawableRes Int` подставляется из коробки (`android.R.drawable.ic_delete` и т.п.). Своя
+картинка проекта — точечно через SPI-провайдер с фильтром по `context.parameterAnnotationFqns`:
+
+```kotlin
+class DrawableResIntProvider : TypeMockProvider {
+    override fun mockCall(typeFqn: String, context: ProviderContext): CodeBlock? {
+        if (typeFqn != "kotlin.Int") return null
+        if ("androidx.annotation.DrawableRes" !in context.parameterAnnotationFqns) return null
+        return CodeBlock.of("%T.drawable.preview_item", ClassName("com.myproject", "R"))
+    }
+}
+```
+
+Регистрация — файл `META-INF/services/com.previewkit.config.TypeMockProvider` с именем класса,
+артефакт — через `previewToolkit { mockProviders(":my-providers") }`.
+
+Важно: `typeFactory("kotlin.Int", ...)` бьёт по ВСЕМ `Int` — аннотации параметра в
+`typeFactory` не видны. Точечно заменить только resId-Int'ы можно лишь провайдером
+с фильтром по `parameterAnnotationFqns`, как выше.
 
 ## SPI-провайдеры: подключение и mockProviders
 
@@ -278,6 +427,19 @@ class StateFlowMockProvider : TypeMockProvider {
    commonMain-раунде KMP без изменений (скаляр `variant + N`).
 4. **Painter/ImageVector:** вместо TODO-заглушек — `ColorPainter(Color.Magenta)`
    и иконка через `ImageVector.Builder`.
+
+## Изменения 0.1.9
+
+- **Модули без реестра: пустой registry = штатный реестр** - 6 листовых обёрток (MyScreenCompactPortraitPreview...FoldLandscapePreview) + AllVariants при одном обязательном параметре-модели. В 0.1.8: одна голая MyScreenPreview, strict=true = ошибка.
+- Функция `FooPreview` в таких модулях исчезает -> `Foo<Device><Orientation>Preview`; namePrefix по умолчанию Preview.
+- **strict=true + пустой реестр больше не ошибка** (остаётся для неразрешимого заданного FQN
+  и неразрешимого штатного держателя).
+- **type:** при непустом - только листовые выбранных типов; Combined/составные/сурфейсы не эмитятся; AllVariants сохраняется; пустой type = как 0.1.8.
+- **Сигнатура @WithPreview:** исходники совместимы; JVM-конструктор `(I)V` -> `(I[PreviewType;)V` бинарно несовместим для скомпилированных вызовов.
+- **Расхождение версий:** аннотации 0.1.9 + процессор 0.1.8 = upgrade-ошибка на КАЖДОЙ @WithPreview (KSP 2.3.14 подставляет отсутствующий vararg) - пин одним числом. Процессор 0.1.9 + аннотации 0.1.8 = как раньше. С 0.1.9 upgrade-ошибка только по явно написанному неизвестному аргументу.
+- **Новый API annotations:** PreviewType, @PreviewDevice, 6 штатных аннотаций.
+- type в проектном реестре требует маркеров на листах; без них strict = «type 'X' has no leaf entry in registry».
+- **Манифест v1: новый вид unsupported_preview_type** (non-strict), 7 полей, старые парсеры читают.
 
 ## Изменения 0.1.8
 

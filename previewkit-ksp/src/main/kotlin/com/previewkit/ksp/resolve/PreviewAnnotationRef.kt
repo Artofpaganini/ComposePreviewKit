@@ -5,4 +5,5 @@ internal data class PreviewAnnotationRef(
     val simpleName: String,
     val isSurface: Boolean,
     val boxFqn: String,
+    val previewType: PreviewTypeRef?,
 )

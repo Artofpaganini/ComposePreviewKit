@@ -4,6 +4,7 @@ import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.FunctionKind
+import com.google.devtools.ksp.symbol.Origin
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Visibility
@@ -71,19 +72,21 @@ internal class WithPreviewCollector(
             annotation.annotationType.resolve().declaration.qualifiedName?.asString() == WITH_PREVIEW_FQN
         } ?: return null
 
-        reportUnsupportedArguments(annotation)
+        reportUnsupportedArguments(annotation, function)
 
         return WithPreviewTarget(
             function = function,
             variant = readVariant(annotation),
+            types = readTypes(annotation),
         )
     }
 
-    private fun reportUnsupportedArguments(annotation: KSAnnotation) {
-        for (argument in annotation.arguments) {
+    private fun reportUnsupportedArguments(annotation: KSAnnotation, function: KSFunctionDeclaration) {
+        val writtenArguments = annotation.arguments.filter { argument -> argument.origin != Origin.SYNTHETIC }
+        for (argument in writtenArguments) {
             val argumentName = argument.name?.asString() ?: continue
-            if (argumentName == "variant") continue
-            logger.error("unsupported @WithPreview argument '$argumentName' - upgrade previewkit-ksp")
+            if (argumentName == "variant" || argumentName == "type") continue
+            logger.error("unsupported @WithPreview argument '$argumentName' - upgrade previewkit-ksp", function)
         }
     }
 
@@ -104,5 +107,12 @@ internal class WithPreviewCollector(
     private fun readVariant(annotation: KSAnnotation): Int {
         val arg = annotation.arguments.find { arg -> arg.name?.asString() == "variant" }
         return (arg?.value as? Int) ?: 0
+    }
+
+    private fun readTypes(annotation: KSAnnotation): List<PreviewTypeRef> {
+        val values = annotation.arguments
+            .find { arg -> arg.name?.asString() == "type" }
+            ?.value as? List<*> ?: return emptyList()
+        return values.mapNotNull { value -> previewTypeRefOf(value) }
     }
 }

@@ -10,6 +10,7 @@ import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Visibility
 import com.previewkit.config.PreviewArgProvider
 import com.previewkit.config.ProviderContext
+import com.previewkit.ksp.resolve.MOCK_REGISTRATION_RECIPE
 import com.previewkit.ksp.resolve.TypeOverrideSource
 import com.previewkit.ksp.resolve.buildClassName
 import com.previewkit.ksp.resolve.declarationFqn
@@ -185,7 +186,9 @@ internal class ArgumentBuilder(
             return buildInlineDataClass(classDecl = classDecl, scope = scope, fqn = fqn)
         }
 
-        return Result.Unsupported("unsupported type $fqn (classKind=${classDecl.classKind})")
+        return Result.Unsupported(
+            "unsupported type $fqn (classKind=${classDecl.classKind}). " + MOCK_REGISTRATION_RECIPE,
+        )
     }
 
     private fun variantExpression(offset: Int): String =

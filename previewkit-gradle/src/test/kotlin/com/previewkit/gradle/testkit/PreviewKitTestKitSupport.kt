@@ -104,6 +104,14 @@ org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g
 kotlin.code.style=official
 """
 
+private const val JVM_MAIN_KOTLIN_PREFIX = "consumer/src/main/kotlin/"
+private const val SKEW_PROJECT_DIR = "skew-annotations"
+private const val SKEW_GROUP = "com.previewkit.skew"
+private const val SKEW_ANNOTATIONS_COORDINATES = "$SKEW_GROUP:skew-annotations:0.2.0"
+private const val SKEW_KSP_PROCESSOR_COORDINATES = "io.github.artofpaganini:previewkit-ksp:0.1.8"
+
+internal const val KSP_JVM_TASK = "kspKotlin"
+
 private val REGISTRY_SOURCE = SandboxSource(
     relativePath = "com/kit/sandbox/Registry.kt",
     content = """
@@ -124,7 +132,7 @@ internal object SandboxPreviewRegistry
 """,
 )
 
-private val BOX_SOURCE = SandboxSource(
+internal val BOX_SOURCE = SandboxSource(
     relativePath = "com/kit/sandbox/Box.kt",
     content = """
 package $CONSUMER_PACKAGE
@@ -138,7 +146,7 @@ internal fun SandboxBox(content: @Composable () -> Unit) {
 """,
 )
 
-private val MODELS_SOURCE = SandboxSource(
+internal val MODELS_SOURCE = SandboxSource(
     relativePath = "com/kit/sandbox/Models.kt",
     content = """
 package $CONSUMER_PACKAGE
@@ -216,18 +224,8 @@ internal fun annotationFreeSandboxSources(): List<SandboxSource> = listOf(
     MODELS_SOURCE,
 )
 
-internal fun createSandbox(projectRoot: Path, sources: List<SandboxSource>): Path {
-    val engineRoot = engineRoot()
-    Files.createDirectories(projectRoot.resolve(CONSUMER_MODULE_DIR))
-    writeSandboxText(projectRoot, "settings.gradle.kts", settingsContent(engineRoot))
-    writeSandboxText(projectRoot, "gradle.properties", SANDBOX_GRADLE_PROPERTIES)
-    writeSandboxText(projectRoot, "local.properties", SDK_DIR_LINE_PREFIX + sdkDirectory(engineRoot) + "\n")
-    writeSandboxText(projectRoot, CONSUMER_BUILD_SCRIPT_RELATIVE_PATH, consumerBuildScript())
-    for (source in sources) {
-        writeSandboxText(projectRoot, COMMON_MAIN_KOTLIN_PREFIX + source.relativePath, source.content)
-    }
-    return projectRoot
-}
+internal fun createSandbox(projectRoot: Path, sources: List<SandboxSource>): Path =
+    createSandboxWithScript(projectRoot, sources, consumerBuildScript())
 
 internal fun runGradleBuild(projectRoot: Path, label: String, vararg arguments: String): GradleRun {
     val captured = StringWriter()
@@ -274,6 +272,7 @@ internal fun applyDeltaParamRename(projectRoot: Path) {
 
 internal fun treeSnapshot(projectRoot: Path, baseRelativePath: String, suffixes: Set<String> = SNAPSHOT_SUFFIXES): TreeSnapshot {
     val base = projectRoot.resolve(baseRelativePath)
+    if (Files.isRegularFile(base)) return singleFileSnapshot(base, suffixes)
     if (!Files.isDirectory(base)) return TreeSnapshot(relativePaths = emptySet(), bytes = emptyMap(), mtimes = emptyMap())
     val paths = Files.walk(base).use { stream ->
         stream.filter { candidate -> Files.isRegularFile(candidate) }
@@ -286,6 +285,18 @@ internal fun treeSnapshot(projectRoot: Path, baseRelativePath: String, suffixes:
         relativePaths = bytes.keys,
         bytes = bytes,
         mtimes = mtimes,
+    )
+}
+
+private fun singleFileSnapshot(file: Path, suffixes: Set<String>): TreeSnapshot {
+    if (suffixes.none { suffix -> file.fileName.toString().endsWith(suffix) }) {
+        return TreeSnapshot(relativePaths = emptySet(), bytes = emptyMap(), mtimes = emptyMap())
+    }
+    val relativePath = file.fileName.toString()
+    return TreeSnapshot(
+        relativePaths = setOf(relativePath),
+        bytes = mapOf(relativePath to Files.readAllBytes(file)),
+        mtimes = mapOf(relativePath to Files.getLastModifiedTime(file)),
     )
 }
 
@@ -566,4 +577,330 @@ previewToolkit {
     strict.set(true)
 }
 """
+}
+
+private val TWO_SURFACE_REGISTRY_SOURCE = SandboxSource(
+    relativePath = "com/kit/sandbox/Registry.kt",
+    content = """
+package $CONSUMER_PACKAGE
+
+import androidx.compose.ui.tooling.preview.Preview
+import com.previewkit.annotation.PreviewKitAnnotations
+import com.previewkit.annotation.PreviewSurface
+
+@PreviewSurface(id = "phone", boxFqn = "$CONSUMER_PACKAGE.SandboxBox")
+@Preview(showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxPhoneSurface
+
+@PreviewSurface(id = "tablet", boxFqn = "$CONSUMER_PACKAGE.SandboxTabletBox")
+@Preview(showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxTabletSurface
+
+@PreviewKitAnnotations(SandboxPhoneSurface::class, SandboxTabletSurface::class)
+internal object SandboxPreviewRegistry
+""",
+)
+
+private val TWO_BOX_SOURCE = SandboxSource(
+    relativePath = "com/kit/sandbox/Box.kt",
+    content = """
+package $CONSUMER_PACKAGE
+
+import androidx.compose.runtime.Composable
+
+@Composable
+internal fun SandboxBox(content: @Composable () -> Unit) {
+    content()
+}
+
+@Composable
+internal fun SandboxTabletBox(content: @Composable () -> Unit) {
+    content()
+}
+""",
+)
+
+private val LEAF_ANNOTATIONS_SOURCE = SandboxSource(
+    relativePath = "com/kit/sandbox/Leaves.kt",
+    content = """
+package $CONSUMER_PACKAGE
+
+import androidx.compose.ui.tooling.preview.Preview
+import com.previewkit.annotation.PreviewDevice
+import com.previewkit.annotation.PreviewType
+
+@PreviewDevice(PreviewType.FOLD_LANDSCAPE)
+@Preview(name = "Fold landscape", device = "spec:width=673dp,height=841dp", showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxLeafFold
+
+@PreviewDevice(PreviewType.TABLET_LANDSCAPE)
+@Preview(name = "Tablet landscape", device = "spec:width=800dp,height=1280dp", showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxLeafTablet
+
+@Preview(name = "Composite", showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxComposite
+
+@PreviewDevice(PreviewType.FOLD_PORTRAIT)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxLeafBroken
+""",
+)
+
+private val SURFACES_SOURCE = SandboxSource(
+    relativePath = "com/kit/sandbox/Surfaces.kt",
+    content = """
+package $CONSUMER_PACKAGE
+
+import androidx.compose.ui.tooling.preview.Preview
+import com.previewkit.annotation.PreviewSurface
+
+@PreviewSurface(id = "phone", boxFqn = "$CONSUMER_PACKAGE.SandboxBox")
+@Preview(showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxPhoneSurface
+
+@PreviewSurface(id = "tablet", boxFqn = "$CONSUMER_PACKAGE.SandboxTabletBox")
+@Preview(showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxTabletSurface
+""",
+)
+
+private fun registryHolderSource(entries: List<String>): SandboxSource {
+    val entryList = entries.joinToString(separator = ", ") { entry -> "$entry::class" }
+    return SandboxSource(
+        relativePath = "com/kit/sandbox/Registry.kt",
+        content = """
+package $CONSUMER_PACKAGE
+
+import com.previewkit.annotation.PreviewKitAnnotations
+
+@PreviewKitAnnotations($entryList)
+internal object SandboxPreviewRegistry
+""",
+    )
+}
+
+internal fun twoSurfaceSandboxSources(cards: List<SandboxSource>): List<SandboxSource> =
+    listOf(TWO_SURFACE_REGISTRY_SOURCE, TWO_BOX_SOURCE, MODELS_SOURCE) + cards
+
+internal fun leafRegistrySandboxSources(entries: List<String>, cards: List<SandboxSource>): List<SandboxSource> =
+    listOf(LEAF_ANNOTATIONS_SOURCE, SURFACES_SOURCE, registryHolderSource(entries), TWO_BOX_SOURCE, MODELS_SOURCE) + cards
+
+private val MIXED_REGISTRY_SOURCE = SandboxSource(
+    relativePath = "com/kit/sandbox/Registry.kt",
+    content = """
+package $CONSUMER_PACKAGE
+
+import androidx.compose.ui.tooling.preview.Preview
+import com.previewkit.annotation.PreviewCompactPortrait
+import com.previewkit.annotation.PreviewFoldLandscape
+import com.previewkit.annotation.PreviewKitAnnotations
+import com.previewkit.annotation.PreviewSurface
+
+@PreviewSurface(id = "phone", boxFqn = "$CONSUMER_PACKAGE.SandboxBox")
+@Preview(showBackground = true)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+internal annotation class SandboxPhoneSurface
+
+@PreviewKitAnnotations(
+    PreviewCompactPortrait::class,
+    PreviewFoldLandscape::class,
+    SandboxPhoneSurface::class,
+)
+internal object SandboxPreviewRegistry
+""",
+)
+
+internal fun mixedRegistrySandboxSources(cards: List<SandboxSource>): List<SandboxSource> =
+    listOf(MIXED_REGISTRY_SOURCE, BOX_SOURCE, MODELS_SOURCE) + cards
+
+private const val SKEW_PREVIEW_TYPE_SOURCE = """
+package com.previewkit.annotation
+
+public enum class PreviewType {
+    COMPACT_PORTRAIT,
+    COMPACT_LANDSCAPE,
+    TABLET_PORTRAIT,
+    TABLET_LANDSCAPE,
+    FOLD_PORTRAIT,
+    FOLD_LANDSCAPE,
+}
+"""
+
+private const val SKEW_WITH_PREVIEW_SOURCE = """
+package com.previewkit.annotation
+
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FUNCTION)
+public annotation class WithPreview(
+    val variant: Int = 0,
+    val priority: Int = 0,
+    vararg val type: PreviewType,
+)
+"""
+
+private const val SKEW_BUILD_SCRIPT = """
+plugins {
+    id("org.jetbrains.kotlin.jvm") version "$KOTLIN_VERSION"
+}
+
+group = "$SKEW_GROUP"
+version = "0.2.0"
+
+repositories {
+    mavenCentral()
+}
+
+kotlin {
+    jvmToolchain($TOOLCHAIN_JDK_VERSION)
+}
+"""
+
+internal fun createSandboxWithSkewAnnotations(projectRoot: Path, sources: List<SandboxSource>): Path {
+    val engineRoot = engineRoot()
+    Files.createDirectories(projectRoot.resolve(CONSUMER_MODULE_DIR))
+    writeSandboxText(projectRoot, "settings.gradle.kts", skewSettingsContent(engineRoot))
+    writeSandboxText(projectRoot, "gradle.properties", SANDBOX_GRADLE_PROPERTIES)
+    writeSandboxText(projectRoot, "local.properties", SDK_DIR_LINE_PREFIX + sdkDirectory(engineRoot) + "\n")
+    writeSandboxText(projectRoot, CONSUMER_BUILD_SCRIPT_RELATIVE_PATH, skewConsumerBuildScript())
+    writeSandboxText(projectRoot, "$SKEW_PROJECT_DIR/build.gradle.kts", SKEW_BUILD_SCRIPT)
+    writeSandboxText(projectRoot, "$SKEW_PROJECT_DIR/src/main/kotlin/com/previewkit/annotation/PreviewType.kt", SKEW_PREVIEW_TYPE_SOURCE)
+    writeSandboxText(projectRoot, "$SKEW_PROJECT_DIR/src/main/kotlin/com/previewkit/annotation/WithPreview.kt", SKEW_WITH_PREVIEW_SOURCE)
+    for (source in sources) {
+        writeSandboxText(projectRoot, JVM_MAIN_KOTLIN_PREFIX + source.relativePath, source.content)
+    }
+    return projectRoot
+}
+
+private fun skewSettingsContent(engineRoot: Path): String {
+    return """
+pluginManagement {
+    repositories {
+        google {
+            mavenContent {
+                includeGroupAndSubgroups("androidx")
+                includeGroupAndSubgroups("com.android")
+                includeGroupAndSubgroups("com.google")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google {
+            mavenContent {
+                includeGroupAndSubgroups("androidx")
+                includeGroupAndSubgroups("com.android")
+                includeGroupAndSubgroups("com.google")
+            }
+        }
+        mavenCentral()
+        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+    }
+}
+
+includeBuild("$engineRoot")
+includeBuild("$SKEW_PROJECT_DIR")
+rootProject.name = "previewkit-sandbox-skew"
+include("$CONSUMER_MODULE_DIR")
+"""
+}
+
+private fun skewConsumerBuildScript(): String {
+    return """
+plugins {
+    id("org.jetbrains.kotlin.jvm") version "$KOTLIN_VERSION"
+    id("org.jetbrains.kotlin.plugin.compose") version "$KOTLIN_VERSION"
+    id("org.jetbrains.compose") version "$COMPOSE_VERSION"
+    id("com.google.devtools.ksp") version "$KSP_VERSION"
+}
+
+dependencies {
+    implementation("org.jetbrains.compose.runtime:runtime:$COMPOSE_VERSION")
+    implementation("org.jetbrains.compose.ui:ui-tooling-preview:$COMPOSE_VERSION")
+    implementation("$SKEW_ANNOTATIONS_COORDINATES")
+    ksp("$SKEW_KSP_PROCESSOR_COORDINATES")
+}
+
+ksp {
+    arg("previewkit.enabled", "true")
+}
+
+kotlin {
+    jvmToolchain($TOOLCHAIN_JDK_VERSION)
+}
+"""
+}
+
+internal fun builtinConsumerBuildScript(
+    defaultBoxFqn: String,
+    namePrefixValue: String? = null,
+): String {
+    val defaultBoxLine = if (defaultBoxFqn.isEmpty()) "" else "    defaultBox.set(\"$defaultBoxFqn\")\n"
+    val namePrefixLine = if (namePrefixValue == null) "" else "    namePrefix.set(\"$namePrefixValue\")\n"
+    return """
+plugins {
+    id("org.jetbrains.kotlin.multiplatform") version "$KOTLIN_VERSION"
+    id("com.android.kotlin.multiplatform.library") version "$AGP_KMP_LIBRARY_VERSION"
+    id("org.jetbrains.kotlin.plugin.compose") version "$KOTLIN_VERSION"
+    id("org.jetbrains.compose") version "$COMPOSE_VERSION"
+    id("com.google.devtools.ksp") version "$KSP_VERSION"
+    id("io.github.artofpaganini.previewkit")
+}
+
+kotlin {
+    jvmToolchain($TOOLCHAIN_JDK_VERSION)
+
+    android {
+        namespace = "$CONSUMER_PACKAGE"
+        compileSdk = $COMPILE_SDK_VERSION
+        minSdk = $MIN_SDK_VERSION
+    }
+
+    iosSimulatorArm64()
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation("org.jetbrains.compose.runtime:runtime:$COMPOSE_VERSION")
+            implementation("org.jetbrains.compose.ui:ui-tooling-preview:$COMPOSE_VERSION")
+        }
+    }
+}
+
+previewToolkit {
+    strict.set(true)
+$defaultBoxLine$namePrefixLine}
+"""
+}
+
+internal fun createSandboxWithScript(projectRoot: Path, sources: List<SandboxSource>, buildScript: String): Path {
+    val engineRoot = engineRoot()
+    Files.createDirectories(projectRoot.resolve(CONSUMER_MODULE_DIR))
+    writeSandboxText(projectRoot, "settings.gradle.kts", settingsContent(engineRoot))
+    writeSandboxText(projectRoot, "gradle.properties", SANDBOX_GRADLE_PROPERTIES)
+    writeSandboxText(projectRoot, "local.properties", SDK_DIR_LINE_PREFIX + sdkDirectory(engineRoot) + "\n")
+    writeSandboxText(projectRoot, CONSUMER_BUILD_SCRIPT_RELATIVE_PATH, buildScript)
+    for (source in sources) {
+        writeSandboxText(projectRoot, COMMON_MAIN_KOTLIN_PREFIX + source.relativePath, source.content)
+    }
+    return projectRoot
 }
